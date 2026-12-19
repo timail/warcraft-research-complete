@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Antigravity Stop hook: play Warcraft III completion voice lines in 9 languages."""
+"""Antigravity Stop hook: play Warcraft III completion lines across 10 languages + Babylon mode."""
 
 from __future__ import annotations
 
@@ -19,10 +19,14 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 PLUGIN_ROOT = SCRIPT_DIR.parent
 CATALOG_PATH = SCRIPT_DIR / "catalog.json"
 
+BABYLON_ALIASES = {"babylon", "babel", "random", "вавилон"}
+
 DEFAULT_CONFIG: dict[str, Any] = {
     "enabled": True,
     "language": "en",
     "faction": "human",
+    "babylonLanguages": [],
+    "babylonNoRepeat": True,
     "volume": 0.75,
     "cooldownSec": 2.0,
     "notifySubagents": False,
@@ -46,8 +50,8 @@ def normalize_lang(raw: str | None, catalog: dict[str, Any]) -> str:
     if not raw:
         return "en"
     code = raw.strip().lower().replace("_", "-")
-    if code == "random":
-        return "random"
+    if code in BABYLON_ALIASES:
+        return "babylon"
     langs = catalog.get("languages", {})
     if code in langs:
         return code
@@ -70,6 +74,10 @@ def xdg_config_path() -> Path:
 def xdg_sounds_dir() -> Path:
     base = Path(os.environ.get("XDG_DATA_HOME") or (Path.home() / ".local" / "share"))
     return base / PLUGIN_NAME / "sounds"
+
+
+def tmp_state_path(suffix: str) -> Path:
+    return Path(os.environ.get("TMPDIR") or "/tmp") / f"{PLUGIN_NAME}.{suffix}"
 
 
 def load_config(catalog: dict[str, Any]) -> dict[str, Any]:
@@ -129,17 +137,66 @@ def find_in_dirs(lang: str, filename: str, dirs: list[Path]) -> Path | None:
     return None
 
 
+def pick_voice_in_lang(
+    lcode: str,
+    lmeta: dict[str, Any],
+    faction: str,
+    dirs: list[Path],
+) -> tuple[Path, str, str] | None:
+    voices = lmeta.get("voices", {})
+
+    if faction == "random":
+        available = [
+            (p, vkey, vmeta.get("quote", ""))
+            for vkey, vmeta in voices.items()
+            if (p := find_in_dirs(lcode, vmeta["file"], dirs)) is not None
+        ]
+        return random.choice(available) if available else None
+
+    if faction in voices:
+        vmeta = voices[faction]
+        if p := find_in_dirs(lcode, vmeta["file"], dirs):
+            return p, faction, vmeta.get("quote", "")
+
+    default_faction = lmeta.get("defaultFaction")
+    if default_faction and default_faction in voices:
+        vmeta = voices[default_faction]
+        if p := find_in_dirs(lcode, vmeta["file"], dirs):
+            return p, default_faction, vmeta.get("quote", "")
+
+    for vkey, vmeta in voices.items():
+        if p := find_in_dirs(lcode, vmeta["file"], dirs):
+            return p, vkey, vmeta.get("quote", "")
+
+    return None
+
+
+def read_last_babylon_lang() -> str:
+    try:
+        return tmp_state_path("last_lang").read_text(encoding="utf-8").strip()
+    except Exception:
+        return ""
+
+
+def write_last_babylon_lang(lcode: str) -> None:
+    try:
+        tmp_state_path("last_lang").write_text(lcode, encoding="utf-8")
+    except Exception:
+        pass
+
+
 def find_sound_file(
     cfg: dict[str, Any],
     catalog: dict[str, Any],
     lang_override: str | None = None,
     faction_override: str | None = None,
-) -> tuple[Path | None, str]:
+) -> tuple[Path | None, str, str, str]:
+    """Returns (path, lang_code, voice_key, quote)."""
     custom = str(cfg.get("customSound") or "").strip()
     if custom and lang_override is None and faction_override is None:
         p = Path(custom).expanduser()
         if p.is_file():
-            return p, "custom"
+            return p, "custom", "custom", ""
 
     languages = catalog.get("languages", {})
     dirs = sound_search_dirs()
@@ -150,59 +207,58 @@ def find_sound_file(
     )
     faction = (faction_override or str(cfg.get("faction") or "human")).strip().lower()
 
-    if lang == "random":
-        available: list[tuple[Path, str]] = []
+    if lang == "babylon":
+        raw_pool = cfg.get("babylonLanguages") or []
+        pool_set = {
+            normalize_lang(str(x), catalog)
+            for x in raw_pool
+            if str(x).strip()
+        }
+        pool_set.discard("babylon")
+
+        # Uniformly sample by LANGUAGE first (so 8-voice languages don't drown out 1-voice ones)
+        available_langs: list[str] = []
         for lcode, lmeta in languages.items():
-            voices = lmeta.get("voices", {})
-            if faction != "random" and faction in voices:
-                p = find_in_dirs(lcode, voices[faction]["file"], dirs)
-                if p:
-                    available.append((p, lcode))
-            else:
-                for vmeta in voices.values():
-                    p = find_in_dirs(lcode, vmeta["file"], dirs)
-                    if p:
-                        available.append((p, lcode))
-        return random.choice(available) if available else (None, "en")
+            if pool_set and lcode not in pool_set:
+                continue
+            if pick_voice_in_lang(lcode, lmeta, "random", dirs) is not None:
+                available_langs.append(lcode)
+
+        if not available_langs:
+            return None, "babylon", "", ""
+
+        candidates = available_langs
+        if cfg.get("babylonNoRepeat", True) and len(available_langs) > 1:
+            last_lang = read_last_babylon_lang()
+            filtered = [c for c in available_langs if c != last_lang]
+            if filtered:
+                candidates = filtered
+
+        chosen_lang = random.choice(candidates)
+        pick = pick_voice_in_lang(chosen_lang, languages[chosen_lang], faction, dirs)
+        if pick is None:
+            pick = pick_voice_in_lang(chosen_lang, languages[chosen_lang], "random", dirs)
+        if pick is None:
+            return None, chosen_lang, "", ""
+
+        write_last_babylon_lang(chosen_lang)
+        path, vkey, quote = pick
+        return path, chosen_lang, vkey, quote
 
     lmeta = languages.get(lang) or languages.get("en", {})
-    voices = lmeta.get("voices", {})
-
-    if faction == "random":
-        available_paths = [
-            p
-            for vmeta in voices.values()
-            if (p := find_in_dirs(lang, vmeta["file"], dirs)) is not None
-        ]
-        if available_paths:
-            return random.choice(available_paths), lang
-        return None, lang
-
-    # 1. Exact faction in requested language
-    if faction in voices:
-        if p := find_in_dirs(lang, voices[faction]["file"], dirs):
-            return p, lang
-
-    # 2. Language default faction (e.g. de -> undead, es -> orc)
-    default_faction = lmeta.get("defaultFaction")
-    if default_faction and default_faction in voices:
-        if p := find_in_dirs(lang, voices[default_faction]["file"], dirs):
-            return p, lang
-
-    # 3. Any downloaded voice in requested language
-    for vmeta in voices.values():
-        if p := find_in_dirs(lang, vmeta["file"], dirs):
-            return p, lang
-
-    return None, lang
+    pick = pick_voice_in_lang(lang, lmeta, faction, dirs)
+    if pick is None:
+        return None, lang, "", ""
+    path, vkey, quote = pick
+    return path, lang, vkey, quote
 
 
 def trigger_background_fetch(lang: str) -> None:
     fetch_script = SCRIPT_DIR / "fetch-sounds.sh"
     if not fetch_script.is_file():
         return
-    target = "en" if lang == "random" else lang
-    stamp = Path(os.environ.get("TMPDIR") or "/tmp") / f"{PLUGIN_NAME}.fetching.{target}"
+    target = "all" if lang == "babylon" else lang
+    stamp = tmp_state_path(f"fetching.{target}")
     now = time.time()
     try:
         if stamp.is_file() and (now - stamp.stat().st_mtime) < 60:
@@ -225,7 +281,7 @@ def trigger_background_fetch(lang: str) -> None:
 def check_and_update_cooldown(cooldown_sec: float) -> bool:
     if cooldown_sec <= 0:
         return True
-    stamp = Path(os.environ.get("TMPDIR") or "/tmp") / f"{PLUGIN_NAME}.last"
+    stamp = tmp_state_path("last")
     now = time.time()
     try:
         if stamp.is_file():
@@ -327,12 +383,19 @@ def play_detached(sound_path: Path, volume: float) -> bool:
 
 def run_cli_list(catalog: dict[str, Any]) -> int:
     dirs = sound_search_dirs()
+    total_clips = 0
+    downloaded_clips = 0
     for lcode, lmeta in catalog.get("languages", {}).items():
         print(f"\n[{lcode}] {lmeta['name']} ({lmeta['nativeName']}) — default: {lmeta['defaultFaction']}")
         for vkey, vmeta in lmeta.get("voices", {}).items():
+            total_clips += 1
             downloaded = find_in_dirs(lcode, vmeta["file"], dirs) is not None
+            if downloaded:
+                downloaded_clips += 1
             mark = "ok" if downloaded else "--"
             print(f"  [{mark}] {vkey:9} | {vmeta['label']:24} | \"{vmeta['quote']}\"")
+    print(f"\nTotal: {downloaded_clips}/{total_clips} clips downloaded across {len(catalog.get('languages', {}))} languages.")
+    print("Special mode: 'babylon' (or 'вавилон') — picks a different random language on every completion!")
     return 0
 
 
@@ -346,7 +409,7 @@ def run_cli_test(args: list[str], catalog: dict[str, Any]) -> int:
 
     if len(args) == 1:
         arg0 = args[0].strip().lower().replace("_", "-")
-        if arg0 in languages or arg0 in aliases:
+        if arg0 in languages or arg0 in aliases or arg0 in BABYLON_ALIASES:
             lang_override = arg0
         else:
             faction_override = arg0
@@ -354,13 +417,14 @@ def run_cli_test(args: list[str], catalog: dict[str, Any]) -> int:
         lang_override = args[0]
         faction_override = args[1]
 
-    sound_path, resolved_lang = find_sound_file(
+    sound_path, resolved_lang, vkey, quote = find_sound_file(
         cfg, catalog, lang_override=lang_override, faction_override=faction_override
     )
     if not sound_path:
+        fetch_arg = "--all" if resolved_lang == "babylon" else resolved_lang
         print(
-            f"Sound not downloaded for language '{resolved_lang}'. "
-            f"Run: ./scripts/fetch-sounds.sh {resolved_lang}",
+            f"Sound not downloaded for '{resolved_lang}'. "
+            f"Run: ./scripts/fetch-sounds.sh {fetch_arg}",
             file=sys.stderr,
         )
         return 1
@@ -374,7 +438,8 @@ def run_cli_test(args: list[str], catalog: dict[str, Any]) -> int:
         print("No supported audio player found on this system.", file=sys.stderr)
         return 1
 
-    print(f"Playing [{resolved_lang}] {sound_path.name} (volume={vol:.2f})")
+    quote_part = f' — "{quote}"' if quote else ""
+    print(f"Playing [{resolved_lang}/{vkey}] {sound_path.name}{quote_part} (volume={vol:.2f})")
     return 0
 
 
@@ -394,7 +459,7 @@ def main() -> int:
         catalog = load_catalog()
         cfg = load_config(catalog)
         if should_play(payload, cfg):
-            sound_path, resolved_lang = find_sound_file(cfg, catalog)
+            sound_path, resolved_lang, _, _ = find_sound_file(cfg, catalog)
             if sound_path:
                 try:
                     vol = float(cfg.get("volume", 0.75))

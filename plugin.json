@@ -2,12 +2,12 @@
   "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "warcraft-research-complete",
   "displayName": "Warcraft Research Complete",
-  "version": "1.1.0",
-  "description": "Plays classic Warcraft III 'Research complete' & 'Job's done' voice lines in 9 languages when an agent finishes a turn in T3 Code or Antigravity.",
+  "version": "1.2.0",
+  "description": "Plays authentic Warcraft III 'Research complete' & 'Job's done' voice lines across 10 languages + Babylon mode when an agent finishes a turn in T3 Code or Antigravity.",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [
-    "List available Warcraft notification languages and voices",
-    "Switch Warcraft notification language to German or Russian",
+    "Enable Babylon mode for random Warcraft languages on every turn",
+    "List all 10 Warcraft notification languages and voices",
     "Test the Warcraft notification sound"
   ],
   "author": {
@@ -26,6 +26,7 @@
     "hooks",
     "audio",
     "peon-ping",
+    "babylon",
     "multilingual"
   ]
 }

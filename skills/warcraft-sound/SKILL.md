@@ -1,60 +1,60 @@
 ---
 name: warcraft-sound
 description: >-
-  Configure language, faction voice, volume, mute/unmute, or test the Warcraft III
-  "Research complete" / "Job's done" completion sound notifications across 9 languages.
-  Use when the user asks to test, change language/voice, or configure Warcraft alerts.
+  Configure language, Babylon random-language mode, faction voice, volume, mute/unmute,
+  or test authentic Warcraft III "Research complete" / "Job's done" completion sounds
+  across 10 languages. Use when the user asks to enable Babylon mode, test, switch
+  languages/voices, or configure Warcraft alerts.
 ---
 
 # Warcraft Research Complete Sound Settings
 
-Manage the Warcraft III completion voice lines played on the Antigravity `Stop` hook across **9 languages** (`en`, `ru`, `de`, `fr`, `cs`, `pt-br`, `es`, `pl`, `ko`, or `random`).
+Manage authentic Warcraft III completion voice lines played on the Antigravity `Stop` hook across **10 languages** (`en`, `ru`, `zh-cn`, `de`, `fr`, `cs`, `ko`, `es`, `pt-br`, `pl`) plus **Babylon mode** (`babylon` / `вавилон` — picks a different random language on every turn without repeating!).
 
-## Available Languages & Voices
+## Available Languages & Voices (37 authentic clips)
 
 Run `../../scripts/configure.sh list` (relative to this skill directory) to inspect all languages, voices, quotes, and local download status:
 
-- `en` (English): `human`, `orc`, `undead`, `nightelf`, `naga`, `peon`, `peasant`, `random`
-- `ru` (Русский): `human`, `orc`, `undead`, `nightelf`, `naga`, `peon`, `acolyte`, `random`
-- `de` (Deutsch): `undead`, `acolyte`, `random`
+- `babylon` / `вавилон`: Uniform random language on every turn (never repeats the same language twice in a row!)
+- `en` (English): `human`, `orc`, `undead`, `nightelf`, `naga`, `peon`, `peasant`, `acolyte`, `random`
+- `ru` (Русский): `human`, `orc`, `undead`, `nightelf`, `naga`, `peon`, `peasant`, `acolyte`, `random`
+- `zh-cn` (简体中文): `human`, `orc`, `undead`, `nightelf`, `naga`, `peon`, `peasant`, `acolyte`, `random`
+- `de` (Deutsch): `undead`, `acolyte`, `orc`, `random`
 - `fr` (Français): `human`, `orc`, `random`
-- `cs` (Čeština): `human`
+- `cs` (Čeština): `human`, `orc`, `random`
+- `ko` (한국어): `human`, `orc`, `random`
+- `es` (Español): `orc`, `human`, `random`
 - `pt-br` (Português BR): `human`
-- `es` (Español): `orc`
 - `pl` (Polski): `orc`
-- `ko` (한국어): `orc`
 
 ## Commands
 
-Run the bundled `scripts/configure.sh` helper from the plugin root (`../../scripts/configure.sh` relative to this skill directory):
+Run `../../scripts/configure.sh` (relative to this skill directory):
 
 ```bash
-# Show current config or list all languages & voices
-../../scripts/configure.sh show
+# Enable Babylon mode across all 10 languages (or a custom subset)
+../../scripts/configure.sh babylon
+../../scripts/configure.sh babylon en,ru,zh-cn,de,fr
+
+# List all 10 languages, 37 voices, quotes, and download status
 ../../scripts/configure.sh list
 
-# Switch language (automatically downloads & verifies that language pack)
+# Switch to a specific language (auto-downloads & SHA-256 verifies the pack)
 ../../scripts/configure.sh lang en
 ../../scripts/configure.sh lang ru
-../../scripts/configure.sh lang de
-../../scripts/configure.sh lang random
+../../scripts/configure.sh lang zh-cn
 
 # Switch voice / faction
 ../../scripts/configure.sh faction undead
 ../../scripts/configure.sh faction random
 
-# Adjust volume (0.0 to 1.0)
-../../scripts/configure.sh volume 0.5
-
-# Play a test sound now (current config, or preview any lang/faction)
+# Test current mode or preview Babylon / any language
 ../../scripts/configure.sh test
-../../scripts/configure.sh test de undead
-../../scripts/configure.sh test fr orc
+../../scripts/configure.sh test babylon
+../../scripts/configure.sh test zh-cn undead
 
-# Mute / unmute
+# Adjust volume (0.0 – 1.0) or mute / unmute
+../../scripts/configure.sh volume 0.5
 ../../scripts/configure.sh disable
 ../../scripts/configure.sh enable
-
-# Use any custom local .mp3 / .wav / .aiff sound file
-../../scripts/configure.sh custom-sound /path/to/custom.mp3
 ```

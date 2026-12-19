@@ -11,17 +11,19 @@ usage() {
 Usage: configure.sh <command> [args]
 
 Commands:
-  show                         Print current configuration
-  list                         List all 9 languages, voices, quotes, and download status
-  lang <code>                  Set language: en | ru | de | fr | cs | pt-br | es | pl | ko | random
-  faction <name>               Set voice: human | orc | undead | nightelf | naga | peon | peasant | acolyte | random
-  volume <0.0-1.0>             Set playback volume (default: 0.75)
-  cooldown <seconds>           Set minimum seconds between alerts (default: 2.0)
-  custom-sound <path>          Use any custom .mp3/.wav/.aiff file (pass "" to clear)
-  subagents <on|off>           Play sound for subagents too (default: off)
-  enable                       Enable sound alerts
-  disable                      Mute sound alerts
-  test [lang] [faction]        Play the current (or specified) language/faction sound now
+  show                             Print current configuration
+  list                             List all 10 languages, 37 voices, quotes, and download status
+  babylon [lang1,lang2,...]        Enable Babylon mode (different random language every turn! Alias: вавилон)
+  babylon-langs <codes|all>        Restrict Babylon mode to specific languages (e.g. en,ru,zh-cn,de,fr) or 'all'
+  lang <code>                      Set language: en | ru | zh-cn | de | fr | cs | ko | es | pt-br | pl | babylon
+  faction <name>                   Set voice: human | orc | undead | nightelf | naga | peon | peasant | acolyte | random
+  volume <0.0-1.0>                 Set playback volume (default: 0.75)
+  cooldown <seconds>               Set minimum seconds between alerts (default: 2.0)
+  custom-sound <path>              Use any custom .mp3/.wav/.aiff file (pass "" to clear)
+  subagents <on|off>               Play sound for subagents too (default: off)
+  enable                           Enable sound alerts
+  disable                          Mute sound alerts
+  test [lang] [faction]            Play current config, or preview any lang/faction (try: test babylon)
 EOF
 }
 
@@ -41,6 +43,8 @@ defaults = {
     "enabled": True,
     "language": "en",
     "faction": "human",
+    "babylonLanguages": [],
+    "babylonNoRepeat": True,
     "volume": 0.75,
     "cooldownSec": 2.0,
     "notifySubagents": False,
@@ -61,6 +65,8 @@ if kind == "bool":
     data[key] = val.lower() in ("1", "true", "on", "yes")
 elif kind == "float":
     data[key] = float(val)
+elif kind == "json":
+    data[key] = json.loads(val)
 else:
     data[key] = val
 
@@ -76,16 +82,43 @@ from pathlib import Path
 
 cat = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
 raw = sys.argv[2].strip().lower().replace("_", "-")
-if raw == "random":
-    print("random")
+if raw in ("babylon", "babel", "random", "вавилон"):
+    print("babylon")
     sys.exit(0)
 langs = cat["languages"]
 aliases = cat.get("aliases", {})
 resolved = raw if raw in langs else aliases.get(raw)
 if not resolved or resolved not in langs:
-    print(f"Invalid language: {sys.argv[2]}. Supported: {', '.join(langs.keys())}, random", file=sys.stderr)
+    print(f"Invalid language: {sys.argv[2]}. Supported: {', '.join(langs.keys())}, babylon", file=sys.stderr)
     sys.exit(1)
 print(resolved)
+PY
+}
+
+resolve_lang_list() {
+  python3 - "$CATALOG" "$1" <<'PY'
+import json, sys
+from pathlib import Path
+
+cat = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+raw = sys.argv[2].strip()
+if not raw or raw.lower() in ("all", "*"):
+    print("[]")
+    sys.exit(0)
+langs = cat["languages"]
+aliases = cat.get("aliases", {})
+out = []
+for part in raw.split(","):
+    tok = part.strip().lower().replace("_", "-")
+    if not tok:
+        continue
+    resolved = tok if tok in langs else aliases.get(tok)
+    if not resolved or resolved not in langs:
+        print(f"Invalid language in list: {part}. Supported: {', '.join(langs.keys())}", file=sys.stderr)
+        sys.exit(1)
+    if resolved not in out:
+        out.append(resolved)
+print(json.dumps(out))
 PY
 }
 
@@ -98,16 +131,40 @@ case "$cmd" in
       cat "$CONFIG_FILE"
     else
       echo "Using defaults (no config file yet at $CONFIG_FILE):"
-      echo '{"enabled": true, "language": "en", "faction": "human", "volume": 0.75, "cooldownSec": 2.0, "notifySubagents": false, "onlyWhenFullyIdle": true, "customSound": ""}'
+      echo '{"enabled": true, "language": "en", "faction": "human", "babylonLanguages": [], "babylonNoRepeat": true, "volume": 0.75, "cooldownSec": 2.0, "notifySubagents": false, "onlyWhenFullyIdle": true, "customSound": ""}'
     fi
     ;;
   list)
     python3 "$SCRIPT_DIR/play-sound.py" --list
     ;;
+  babylon|babel|вавилон)
+    subset="${1-}"
+    if [ -n "$subset" ] && [ "$subset" != "all" ]; then
+      json_list="$(resolve_lang_list "$subset")"
+      # Download only requested subset
+      IFS=',' read -r -a parts <<< "$subset"
+      "$SCRIPT_DIR/fetch-sounds.sh" "${parts[@]}"
+      update_json "babylonLanguages" "$json_list" "json" >/dev/null
+    else
+      "$SCRIPT_DIR/fetch-sounds.sh" --all
+      update_json "babylonLanguages" "[]" "json" >/dev/null
+    fi
+    update_json "faction" "random" "str" >/dev/null
+    update_json "language" "babylon" "str"
+    ;;
+  babylon-langs)
+    subset="${1:-all}"
+    json_list="$(resolve_lang_list "$subset")"
+    if [ "$json_list" != "[]" ]; then
+      IFS=',' read -r -a parts <<< "$subset"
+      "$SCRIPT_DIR/fetch-sounds.sh" "${parts[@]}"
+    fi
+    update_json "babylonLanguages" "$json_list" "json"
+    ;;
   lang|language)
-    raw="${1:?Missing language code (en|ru|de|fr|cs|pt-br|es|pl|ko|random)}"
+    raw="${1:?Missing language code (en|ru|zh-cn|de|fr|cs|ko|es|pt-br|pl|babylon)}"
     resolved="$(resolve_lang "$raw")"
-    if [ "$resolved" = "random" ]; then
+    if [ "$resolved" = "babylon" ]; then
       "$SCRIPT_DIR/fetch-sounds.sh" --all
     else
       "$SCRIPT_DIR/fetch-sounds.sh" "$resolved"

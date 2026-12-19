@@ -1,6 +1,7 @@
 <p align="center">
   <a href="../README.md">English</a> ·
   <strong>Русский</strong> ·
+  <a href="README.zh-cn.md">简体中文</a> ·
   <a href="README.de.md">Deutsch</a> ·
   <a href="README.fr.md">Français</a> ·
   <a href="README.es.md">Español</a> ·
@@ -12,31 +13,27 @@
 
 # Warcraft Research Complete — плагин для T3 Code и Antigravity
 
-Нативный плагин для **Google Antigravity** (работает в **T3 Code**, **Antigravity CLI** и **Antigravity App**), который проигрывает культовые фразы завершения из **Warcraft III** (*«Исследование завершено»*, *«Дело сделано!»*, *«Постройка завершена»*) на **9 языках**, когда агент заканчивает ответ.
+Нативный плагин для **Google Antigravity** (работает в **T3 Code**, **Antigravity CLI** и **Antigravity App**), который проигрывает аутентичные фразы завершения из **Warcraft III** (*«Исследование завершено»*, *«Дело сделано!»*, *«Готово!»*, *«Постройка завершена»*) на **10 языках** — плюс **режим «Вавилон»**, где каждый раз звучит новый случайный язык!
 
-## Зачем этот плагин
+## Главные фишки
 
-- В **T3 Code** стандартный звук уведомления зашит в подписанный бандл `app.asar` и пока не меняется через настройки (см. [`pingdotgg/t3code#376`](https://github.com/pingdotgg/t3code/issues/376)).
-- Старый адаптер `peon-ping` для Antigravity требует фонового демона (`fswatch` / Python `watchdog` + таймер тишины) и следит за папкой старой Antigravity IDE, а не за изолированным ACP-профилем T3 Code.
-- Этот плагин использует **нативный `Stop`-хук Antigravity**:
-  - **Никаких фоновых демонов и поллинга** — срабатывает мгновенно и запускает звук в отдельном процессе (~45 мс, не тормозит интерфейс).
-  - **Безопасен для T3 Code** — ставится в `<profile>/config/plugins/` (не трогает `config/hooks.json`, поэтому автогенерация названий тредов и коммитов продолжает работать) и сам пропускает служебные вызовы `t3-antigravity-text-*`.
-  - **Без спама от сабагентов** — проверяет `rootConversationId`, не срабатывает при отмене (`USER_CANCELED`) и защищён cooldown-таймером от наложения звука.
-  - **Чистый репозиторий (MIT)** — аудиофайлы Blizzard не лежат в Git; скрипт `fetch-sounds.sh` скачивает нужный язык локально с проверкой SHA-256.
+- **Режим «Вавилон» (`babylon` / `вавилон`)**: равномерно выбирает случайный язык на каждый завершённый ход (языки с 8 клипами не перебивают языки с 1 клипом) и **никогда не повторяет один и тот же язык два раза подряд**. Можно ограничить набор языков: `./scripts/configure.sh babylon en,ru,zh-cn,de,fr`.
+- **Только 100% аутентичная озвучка Warcraft III** — **37 проверенных клипов на 10 языках** (никакого синтеза речи, никаких заглушек).
+- **Никаких фоновых демонов** — работает через нативный `Stop`-хук Antigravity (~45 мс, звук стартует в отдельном процессе).
+- **Безопасен для T3 Code** — ставится в `<profile>/config/plugins/` (не ломает автогенерацию названий тредов), пропускает служебные вызовы `t3-antigravity-text-*` и сабагентов (`rootConversationId`), защищён cooldown-таймером от наложения звука.
 
-## Доступные русские голоса (и ещё 8 языков)
+## Доступные языки (10 языков, 37 клипов)
 
-В русском пакете (`ru`) доступны 7 голосов:
-- `human` — Рыцарь Альянса (*«Исследование завершено.»*)
-- `orc` — Бугай Орды (*«Исследование завершено.»*)
-- `undead` — Некромант Нежити (*«Исследование завершено.»*, lossless WAV)
-- `nightelf` — Часовая Ночных эльфов (*«Исследование завершено.»*)
-- `naga` — Наги (*«Исследование завершено.»*)
-- `peon` — Орк-батрак (*«Дело сделано!»*)
-- `acolyte` — Послушник Нежити (*«Постройка завершена.»*)
-- `random` — случайный голос при каждом завершении
-
-Также поддерживаются языки: `en`, `de`, `fr`, `cs`, `pt-br`, `es`, `pl`, `ko` и `random`.
+- **`ru` (Русский, 8 голосов)**: `human`, `orc`, `undead`, `nightelf`, `naga` (*«Исследование завершено.»*), `peon` (*«Дело сделано!»*), `peasant` (*«Готово!»*), `acolyte` (*«Постройка завершена.»*)
+- **`en` (English, 8 голосов)**: *"Research complete."* · *"Research finished."* · *"Work complete."* · *"Job's done!"* · *"Summoning is complete."*
+- **`zh-cn` (简体中文, 8 голосов — Reforged WAV)**: *「研究完成。」* · *「研究完毕。」* · *「搞定了！」* · *「建好了！」* · *「召唤完毕。」*
+- **`de` (Deutsch, 3 голоса)**: *"Forschung abgeschlossen."* · *"Die Beschwörung ist abgeschlossen."* · *"Bereit zur Arbeit."*
+- **`fr` (Français, 2 голоса)**: *"Travail terminé."* · *"Travail terminé !"*
+- **`cs` (Čeština, 2 голоса)**: *"Jsem hotov!"* · *"Můžu se do toho pustit."*
+- **`ko` (한국어, 2 голоса)**: *"작업 준비 끝."* · *"준비 완료!"*
+- **`es` (Español, 2 голоса)**: *"¡Listo para la acción!"* · *"¡A trabajar!"*
+- **`pt-br` (Português BR)**: *"Tarefa cumprida!"*
+- **`pl` (Polski)**: *"Ja to zrobię!"*
 
 ## Быстрая установка в T3 Code
 
@@ -44,15 +41,11 @@
 git clone https://github.com/timail/warcraft-research-complete.git
 cd warcraft-research-complete
 
-# Скачает русскую озвучку, поставит плагин в профиль T3 Code и выключит стандартный звук T3:
+# Режим «Вавилон» (скачает все 10 языков и выключит стандартный звук T3 Code):
+./scripts/install-t3.sh --babylon --mute-t3
+
+# Или только русский:
 ./scripts/install-t3.sh --lang ru --mute-t3
-```
-
-Сразу с выбором фракции или со всеми 9 языками:
-
-```bash
-./scripts/install-t3.sh --lang ru --faction undead --mute-t3
-./scripts/install-t3.sh --lang all --mute-t3
 ```
 
 Открой новый тред в T3 Code — готово!
@@ -62,14 +55,14 @@ cd warcraft-research-complete
 Конфиг хранится в `~/.config/warcraft-research-complete/config.json`. Управлять можно из терминала или прямо из чата через скилл `/warcraft-sound`:
 
 ```bash
-./scripts/configure.sh list                 # список всех 9 языков и голосов
-./scripts/configure.sh lang ru              # переключить язык (автоматически докачает пакет)
-./scripts/configure.sh faction undead       # сменить голос / фракцию
-./scripts/configure.sh volume 0.5           # громкость (0.0 – 1.0)
-./scripts/configure.sh test                 # проверить текущий звук
-./scripts/configure.sh test ru nightelf     # послушать конкретный язык и голос
-./scripts/configure.sh disable              # временно выключить звук
-./scripts/configure.sh enable               # включить обратно
+./scripts/configure.sh вавилон                  # включить режим «Вавилон» на все 10 языков
+./scripts/configure.sh babylon en,ru,zh-cn,de   # «Вавилон» только на выбранных языках
+./scripts/configure.sh test babylon             # протестировать случайный язык прямо сейчас
+./scripts/configure.sh list                     # список всех 10 языков и 37 голосов
+./scripts/configure.sh lang ru                  # переключить на конкретный язык
+./scripts/configure.sh faction undead           # сменить голос / фракцию
+./scripts/configure.sh volume 0.5               # громкость (0.0 – 1.0)
+./scripts/configure.sh disable                  # выключить звук / enable — включить
 ```
 
 ## Удаление

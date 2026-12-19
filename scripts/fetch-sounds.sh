@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Downloads and SHA-256 verifies Warcraft III completion voice lines from scripts/catalog.json.
 # Usage:
-#   fetch-sounds.sh                  # fetch default language (en)
-#   fetch-sounds.sh ru               # fetch Russian pack (all 7 voices)
-#   fetch-sounds.sh en de fr         # fetch multiple languages
-#   fetch-sounds.sh --all            # fetch all 9 languages (23 verified clips)
-#   fetch-sounds.sh --dest <dir> ru  # custom destination directory
+#   fetch-sounds.sh                   # fetch default language (en)
+#   fetch-sounds.sh ru                # fetch Russian pack (8 voices)
+#   fetch-sounds.sh en zh-cn de fr    # fetch multiple languages
+#   fetch-sounds.sh --all             # fetch all 10 languages (37 verified clips — great for Babylon mode!)
+#   fetch-sounds.sh --dest <dir> ru   # custom destination directory
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -15,11 +15,11 @@ TARGETS=()
 
 while [ $# -gt 0 ]; do
   case "$1" in
-    --all|all) TARGETS+=("all"); shift ;;
+    --all|all|babylon|babel|вавилон) TARGETS+=("all"); shift ;;
     --dest) DEST_DIR="${2:?Missing destination directory}"; shift 2 ;;
     -h|--help)
-      echo "Usage: fetch-sounds.sh [--dest <dir>] [all | <lang> ...]"
-      echo "Languages: en, ru, de, fr, cs, pt-br, es, pl, ko"
+      echo "Usage: fetch-sounds.sh [--dest <dir>] [all | babylon | <lang> ...]"
+      echo "Languages: en, ru, zh-cn, de, fr, cs, ko, es, pt-br, pl"
       exit 0
       ;;
     *) TARGETS+=("$1"); shift ;;
@@ -50,12 +50,12 @@ aliases = catalog.get("aliases", {})
 selected: list[str] = []
 for t in raw_targets:
     key = t.strip().lower().replace("_", "-")
-    if key == "all":
+    if key in ("all", "babylon", "babel", "вавилон"):
         selected = list(languages.keys())
         break
     resolved = key if key in languages else aliases.get(key)
     if not resolved or resolved not in languages:
-        print(f"Unknown language '{t}'. Supported: {', '.join(languages.keys())}", file=sys.stderr)
+        print(f"Unknown language '{t}'. Supported: {', '.join(languages.keys())}, all", file=sys.stderr)
         sys.exit(1)
     if resolved not in selected:
         selected.append(resolved)
@@ -83,7 +83,7 @@ for lcode in selected:
             continue
         tmp = out.with_suffix(out.suffix + ".tmp")
         print(f"  [dl] {vmeta['file']:14} ({vmeta['label']} — \"{vmeta['quote']}\")...")
-        req = urllib.request.Request(vmeta["url"], headers={"User-Agent": "warcraft-research-complete/1.1"})
+        req = urllib.request.Request(vmeta["url"], headers={"User-Agent": "warcraft-research-complete/1.2"})
         with urllib.request.urlopen(req, timeout=20) as resp:
             tmp.write_bytes(resp.read())
         actual = sha256_file(tmp)

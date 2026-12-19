@@ -25,7 +25,8 @@ Options:
   --t3                  Install into T3 Code's Antigravity profile(s) (default)
   --agy                 Also install globally for Antigravity CLI/App (~/.gemini/config/plugins)
   --workspace <dir>     Install only into <dir>/.agents/plugins/warcraft-research-complete
-  --lang <code>         Voice language: en | ru | de | fr | cs | pt-br | es | pl | ko | all | auto
+  --babylon             Enable Babylon mode (downloads all 10 languages, random language every turn!)
+  --lang <code>         Language: en | ru | zh-cn | de | fr | cs | ko | es | pt-br | pl | babylon | all | auto
                         (default: auto — detects OS locale, falls back to en)
   --faction <name>      Voice: human | orc | undead | nightelf | naga | peon | peasant | acolyte | random
   --mute-t3             Disable built-in T3 Code chime (sound -> off, notifications-and-sound -> notifications)
@@ -48,13 +49,14 @@ detect_locale() {
   norm="$(printf '%s' "$raw" | cut -d. -f1 | tr '[:upper:]_' '[:lower:]-')"
   case "$norm" in
     ru|ru-*) echo "ru" ;;
+    zh|zh-cn|zh-hans*) echo "zh-cn" ;;
     de|de-*) echo "de" ;;
     fr|fr-*) echo "fr" ;;
     cs|cs-*|cz|cz-*) echo "cs" ;;
-    pt-br|pt) echo "pt-br" ;;
-    es|es-*) echo "es" ;;
-    pl|pl-*) echo "pl" ;;
     ko|ko-*|kr) echo "ko" ;;
+    es|es-*) echo "es" ;;
+    pt-br|pt) echo "pt-br" ;;
+    pl|pl-*) echo "pl" ;;
     *) echo "en" ;;
   esac
 }
@@ -64,6 +66,7 @@ while [ $# -gt 0 ]; do
     --t3) INSTALL_T3=1; shift ;;
     --agy) INSTALL_AGY=1; shift ;;
     --workspace) WORKSPACE_DIR="${2:?Missing workspace path}"; INSTALL_T3=0; shift 2 ;;
+    --babylon|--babel|--вавилон) LANG_ARG="babylon"; shift ;;
     --lang|--language) LANG_ARG="${2:?Missing language code}"; shift 2 ;;
     --faction|--voice) FACTION="${2:?Missing voice name}"; shift 2 ;;
     --mute-t3) MUTE_T3=1; shift ;;
@@ -142,20 +145,23 @@ if [ "$LANG_ARG" = "auto" ]; then
   DETECTED="$(detect_locale)"
   FETCH_TARGET="$DETECTED"
   CONFIG_LANG="$DETECTED"
-  echo "Detected locale language: $DETECTED (override with --lang <code> or --lang all)"
+  echo "Detected locale language: $DETECTED (override with --lang <code>, --babylon, or --lang all)"
 elif [ "$LANG_ARG" = "all" ]; then
   FETCH_TARGET="all"
   CONFIG_LANG="$(detect_locale)"
-elif [ "$LANG_ARG" = "random" ]; then
+elif [ "$LANG_ARG" = "babylon" ] || [ "$LANG_ARG" = "babel" ] || [ "$LANG_ARG" = "random" ] || [ "$LANG_ARG" = "вавилон" ]; then
   FETCH_TARGET="all"
-  CONFIG_LANG="random"
+  CONFIG_LANG="babylon"
+  if [ -z "$FACTION" ]; then
+    FACTION="random"
+  fi
 fi
 
 "$SCRIPT_DIR/fetch-sounds.sh" "$FETCH_TARGET"
 
 # 2. Save language & optional faction to user config
 "$SCRIPT_DIR/configure.sh" lang "$CONFIG_LANG" >/dev/null
-echo "  Set active language: $CONFIG_LANG"
+echo "  Set active mode/language: $CONFIG_LANG"
 if [ -n "$FACTION" ]; then
   "$SCRIPT_DIR/configure.sh" faction "$FACTION" >/dev/null
   echo "  Set active voice: $FACTION"
@@ -197,6 +203,6 @@ fi
 
 echo ""
 echo "Ready! Start a new thread in T3 Code (or reload T3 Code) to activate the hook."
-echo "Tip: Test or browse all 9 languages with:"
+echo "Tip: Test or browse all 10 languages with:"
 echo "  $SCRIPT_DIR/configure.sh test"
 echo "  $SCRIPT_DIR/configure.sh list"
