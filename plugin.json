@@ -1,0 +1,29 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "warcraft-research-complete",
+  "displayName": "Warcraft Research Complete",
+  "version": "1.0.0",
+  "description": "Plays the classic Russian Warcraft III 'Исследование завершено' voice line when an agent finishes a turn in T3 Code or Antigravity.",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "Test the Warcraft notification sound",
+    "Switch Warcraft voice faction to undead",
+    "Set Warcraft notification volume to 0.5"
+  ],
+  "author": {
+    "name": "timail",
+    "url": "https://github.com/timail"
+  },
+  "homepage": "https://github.com/timail/warcraft-research-complete",
+  "repository": "https://github.com/timail/warcraft-research-complete",
+  "license": "MIT",
+  "keywords": [
+    "warcraft",
+    "sound",
+    "notification",
+    "t3-code",
+    "hooks",
+    "audio",
+    "russian"
+  ]
+}

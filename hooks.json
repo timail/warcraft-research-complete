@@ -1,0 +1,11 @@
+{
+  "warcraft-research-complete": {
+    "Stop": [
+      {
+        "type": "command",
+        "command": "python3 ./scripts/play-sound.py",
+        "timeout": 5
+      }
+    ]
+  }
+}

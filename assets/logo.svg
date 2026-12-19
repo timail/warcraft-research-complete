@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="Warcraft Research Complete">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1b2b4b"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fde68a"/>
+      <stop offset="50%" stop-color="#f59e0b"/>
+      <stop offset="100%" stop-color="#b45309"/>
+    </linearGradient>
+    <linearGradient id="glow" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#38bdf8"/>
+      <stop offset="100%" stop-color="#2563eb"/>
+    </linearGradient>
+  </defs>
+  <!-- Shield emblem with ~10% safe padding -->
+  <path d="M128 24 L216 58 L206 146 C200 190 168 218 128 232 C88 218 56 190 50 146 L40 58 Z"
+        fill="url(#bg)" stroke="url(#gold)" stroke-width="10" stroke-linejoin="round"/>
+  <path d="M128 40 L200 68 L192 142 C187 179 160 202 128 214 C96 202 69 179 64 142 L56 68 Z"
+        fill="none" stroke="#f59e0b" stroke-opacity="0.35" stroke-width="3"/>
+  <!-- Glowing research rune / arcane diamond -->
+  <polygon points="128,66 164,116 128,166 92,116" fill="url(#glow)" stroke="url(#gold)" stroke-width="5" stroke-linejoin="round"/>
+  <polygon points="128,84 148,116 128,148 108,116" fill="#e0f2fe" fill-opacity="0.85"/>
+  <!-- Sound wave arcs -->
+  <path d="M174 96 C184 106 184 126 174 136" fill="none" stroke="url(#gold)" stroke-width="6" stroke-linecap="round"/>
+  <path d="M82 96 C72 106 72 126 82 136" fill="none" stroke="url(#gold)" stroke-width="6" stroke-linecap="round"/>
+  <!-- Completion check bar -->
+  <path d="M104 182 L120 196 L154 166" fill="none" stroke="url(#gold)" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
