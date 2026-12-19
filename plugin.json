@@ -2,13 +2,13 @@
   "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "warcraft-research-complete",
   "displayName": "Warcraft Research Complete",
-  "version": "1.0.0",
-  "description": "Plays the classic Russian Warcraft III 'Исследование завершено' voice line when an agent finishes a turn in T3 Code or Antigravity.",
+  "version": "1.1.0",
+  "description": "Plays classic Warcraft III 'Research complete' & 'Job's done' voice lines in 9 languages when an agent finishes a turn in T3 Code or Antigravity.",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [
-    "Test the Warcraft notification sound",
-    "Switch Warcraft voice faction to undead",
-    "Set Warcraft notification volume to 0.5"
+    "List available Warcraft notification languages and voices",
+    "Switch Warcraft notification language to German or Russian",
+    "Test the Warcraft notification sound"
   ],
   "author": {
     "name": "timail",
@@ -19,11 +19,13 @@
   "license": "MIT",
   "keywords": [
     "warcraft",
+    "warcraft-3",
     "sound",
     "notification",
     "t3-code",
     "hooks",
     "audio",
-    "russian"
+    "peon-ping",
+    "multilingual"
   ]
 }

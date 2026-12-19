@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Antigravity Stop hook: play Warcraft III 'Исследование завершено' sound."""
+"""Antigravity Stop hook: play Warcraft III completion voice lines in 9 languages."""
 
 from __future__ import annotations
 
@@ -17,17 +17,11 @@ from typing import Any
 PLUGIN_NAME = "warcraft-research-complete"
 SCRIPT_DIR = Path(__file__).resolve().parent
 PLUGIN_ROOT = SCRIPT_DIR.parent
-
-FACTIONS: dict[str, str] = {
-    "human": "human.mp3",
-    "orc": "orc.mp3",
-    "undead": "undead.wav",
-    "nightelf": "nightelf.mp3",
-    "naga": "naga.mp3",
-}
+CATALOG_PATH = SCRIPT_DIR / "catalog.json"
 
 DEFAULT_CONFIG: dict[str, Any] = {
     "enabled": True,
+    "language": "en",
     "faction": "human",
     "volume": 0.75,
     "cooldownSec": 2.0,
@@ -44,6 +38,30 @@ ALLOWED_TERMINATION_REASONS = {
 }
 
 
+def load_catalog() -> dict[str, Any]:
+    return json.loads(CATALOG_PATH.read_text(encoding="utf-8"))
+
+
+def normalize_lang(raw: str | None, catalog: dict[str, Any]) -> str:
+    if not raw:
+        return "en"
+    code = raw.strip().lower().replace("_", "-")
+    if code == "random":
+        return "random"
+    langs = catalog.get("languages", {})
+    if code in langs:
+        return code
+    aliases = catalog.get("aliases", {})
+    if code in aliases and aliases[code] in langs:
+        return aliases[code]
+    prefix = code.split("-", 1)[0]
+    if prefix in langs:
+        return prefix
+    if prefix in aliases and aliases[prefix] in langs:
+        return aliases[prefix]
+    return "en"
+
+
 def xdg_config_path() -> Path:
     base = Path(os.environ.get("XDG_CONFIG_HOME") or (Path.home() / ".config"))
     return base / PLUGIN_NAME / "config.json"
@@ -54,7 +72,7 @@ def xdg_sounds_dir() -> Path:
     return base / PLUGIN_NAME / "sounds"
 
 
-def load_config() -> dict[str, Any]:
+def load_config(catalog: dict[str, Any]) -> dict[str, Any]:
     cfg = dict(DEFAULT_CONFIG)
     candidates: list[Path] = []
     if env_cfg := os.environ.get("WARCRAFT_NOTIFY_CONFIG"):
@@ -73,6 +91,8 @@ def load_config() -> dict[str, Any]:
             except Exception:
                 pass
 
+    if env_lang := os.environ.get("WARCRAFT_NOTIFY_LANG"):
+        cfg["language"] = env_lang
     if env_faction := os.environ.get("WARCRAFT_NOTIFY_FACTION"):
         cfg["faction"] = env_faction
     if env_vol := os.environ.get("WARCRAFT_NOTIFY_VOLUME"):
@@ -83,6 +103,7 @@ def load_config() -> dict[str, Any]:
     if env_sound := os.environ.get("WARCRAFT_NOTIFY_SOUND"):
         cfg["customSound"] = env_sound
 
+    cfg["language"] = normalize_lang(str(cfg.get("language") or "en"), catalog)
     return cfg
 
 
@@ -94,47 +115,94 @@ def sound_search_dirs() -> list[Path]:
     return dirs
 
 
-def find_sound_file(cfg: dict[str, Any], faction_override: str | None = None) -> Path | None:
-    custom = str(cfg.get("customSound") or "").strip()
-    if custom and faction_override is None:
-        p = Path(custom).expanduser()
-        if p.is_file():
-            return p
-
-    faction = (faction_override or str(cfg.get("faction") or "human")).strip().lower()
-    dirs = sound_search_dirs()
-
-    if faction == "random":
-        available: list[Path] = []
-        for fname in FACTIONS.values():
-            for d in dirs:
-                candidate = d / fname
-                if candidate.is_file():
-                    available.append(candidate)
-                    break
-        return random.choice(available) if available else None
-
-    target_name = FACTIONS.get(faction, FACTIONS["human"])
+def find_in_dirs(lang: str, filename: str, dirs: list[Path]) -> Path | None:
     for d in dirs:
-        candidate = d / target_name
+        candidate = d / lang / filename
         if candidate.is_file():
             return candidate
-
-    # Fallback to any available faction sound if the preferred one isn't fetched yet
-    for fname in FACTIONS.values():
+    # v1.0.0 backward-compatible flat layout for Russian sounds
+    if lang == "ru":
         for d in dirs:
-            candidate = d / fname
+            candidate = d / filename
             if candidate.is_file():
                 return candidate
-
     return None
 
 
-def trigger_background_fetch() -> None:
+def find_sound_file(
+    cfg: dict[str, Any],
+    catalog: dict[str, Any],
+    lang_override: str | None = None,
+    faction_override: str | None = None,
+) -> tuple[Path | None, str]:
+    custom = str(cfg.get("customSound") or "").strip()
+    if custom and lang_override is None and faction_override is None:
+        p = Path(custom).expanduser()
+        if p.is_file():
+            return p, "custom"
+
+    languages = catalog.get("languages", {})
+    dirs = sound_search_dirs()
+    lang = (
+        normalize_lang(lang_override, catalog)
+        if lang_override is not None
+        else str(cfg.get("language") or "en")
+    )
+    faction = (faction_override or str(cfg.get("faction") or "human")).strip().lower()
+
+    if lang == "random":
+        available: list[tuple[Path, str]] = []
+        for lcode, lmeta in languages.items():
+            voices = lmeta.get("voices", {})
+            if faction != "random" and faction in voices:
+                p = find_in_dirs(lcode, voices[faction]["file"], dirs)
+                if p:
+                    available.append((p, lcode))
+            else:
+                for vmeta in voices.values():
+                    p = find_in_dirs(lcode, vmeta["file"], dirs)
+                    if p:
+                        available.append((p, lcode))
+        return random.choice(available) if available else (None, "en")
+
+    lmeta = languages.get(lang) or languages.get("en", {})
+    voices = lmeta.get("voices", {})
+
+    if faction == "random":
+        available_paths = [
+            p
+            for vmeta in voices.values()
+            if (p := find_in_dirs(lang, vmeta["file"], dirs)) is not None
+        ]
+        if available_paths:
+            return random.choice(available_paths), lang
+        return None, lang
+
+    # 1. Exact faction in requested language
+    if faction in voices:
+        if p := find_in_dirs(lang, voices[faction]["file"], dirs):
+            return p, lang
+
+    # 2. Language default faction (e.g. de -> undead, es -> orc)
+    default_faction = lmeta.get("defaultFaction")
+    if default_faction and default_faction in voices:
+        if p := find_in_dirs(lang, voices[default_faction]["file"], dirs):
+            return p, lang
+
+    # 3. Any downloaded voice in requested language
+    for vmeta in voices.values():
+        if p := find_in_dirs(lang, vmeta["file"], dirs):
+            return p, lang
+
+    return None, lang
+
+
+def trigger_background_fetch(lang: str) -> None:
     fetch_script = SCRIPT_DIR / "fetch-sounds.sh"
     if not fetch_script.is_file():
         return
-    stamp = Path(os.environ.get("TMPDIR") or "/tmp") / f"{PLUGIN_NAME}.fetching"
+    target = "en" if lang == "random" else lang
+    stamp = Path(os.environ.get("TMPDIR") or "/tmp") / f"{PLUGIN_NAME}.fetching.{target}"
     now = time.time()
     try:
         if stamp.is_file() and (now - stamp.stat().st_mtime) < 60:
@@ -144,7 +212,7 @@ def trigger_background_fetch() -> None:
         return
     try:
         subprocess.Popen(
-            ["/bin/sh", str(fetch_script)],
+            ["/bin/sh", str(fetch_script), target],
             stdin=subprocess.DEVNULL,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
@@ -257,30 +325,65 @@ def play_detached(sound_path: Path, volume: float) -> bool:
     return True
 
 
-def run_cli_test(args: list[str]) -> int:
-    cfg = load_config()
-    faction_override = args[0] if args else None
-    sound_path = find_sound_file(cfg, faction_override=faction_override)
+def run_cli_list(catalog: dict[str, Any]) -> int:
+    dirs = sound_search_dirs()
+    for lcode, lmeta in catalog.get("languages", {}).items():
+        print(f"\n[{lcode}] {lmeta['name']} ({lmeta['nativeName']}) — default: {lmeta['defaultFaction']}")
+        for vkey, vmeta in lmeta.get("voices", {}).items():
+            downloaded = find_in_dirs(lcode, vmeta["file"], dirs) is not None
+            mark = "ok" if downloaded else "--"
+            print(f"  [{mark}] {vkey:9} | {vmeta['label']:24} | \"{vmeta['quote']}\"")
+    return 0
+
+
+def run_cli_test(args: list[str], catalog: dict[str, Any]) -> int:
+    cfg = load_config(catalog)
+    languages = catalog.get("languages", {})
+    aliases = catalog.get("aliases", {})
+
+    lang_override: str | None = None
+    faction_override: str | None = None
+
+    if len(args) == 1:
+        arg0 = args[0].strip().lower().replace("_", "-")
+        if arg0 in languages or arg0 in aliases:
+            lang_override = arg0
+        else:
+            faction_override = arg0
+    elif len(args) >= 2:
+        lang_override = args[0]
+        faction_override = args[1]
+
+    sound_path, resolved_lang = find_sound_file(
+        cfg, catalog, lang_override=lang_override, faction_override=faction_override
+    )
     if not sound_path:
         print(
-            "No sounds downloaded yet. Run ./scripts/fetch-sounds.sh first.",
+            f"Sound not downloaded for language '{resolved_lang}'. "
+            f"Run: ./scripts/fetch-sounds.sh {resolved_lang}",
             file=sys.stderr,
         )
         return 1
+
     try:
         vol = float(cfg.get("volume", 0.75))
     except (TypeError, ValueError):
         vol = 0.75
+
     if not play_detached(sound_path, vol):
         print("No supported audio player found on this system.", file=sys.stderr)
         return 1
-    print(f"Playing {sound_path.name} (volume={vol:.2f})")
+
+    print(f"Playing [{resolved_lang}] {sound_path.name} (volume={vol:.2f})")
     return 0
 
 
 def main() -> int:
-    if len(sys.argv) >= 2 and sys.argv[1] == "--test":
-        return run_cli_test(sys.argv[2:])
+    if len(sys.argv) >= 2:
+        if sys.argv[1] == "--list":
+            return run_cli_list(load_catalog())
+        if sys.argv[1] == "--test":
+            return run_cli_test(sys.argv[2:], load_catalog())
 
     try:
         raw = sys.stdin.read()
@@ -288,9 +391,10 @@ def main() -> int:
         if not isinstance(payload, dict):
             payload = {}
 
-        cfg = load_config()
+        catalog = load_catalog()
+        cfg = load_config(catalog)
         if should_play(payload, cfg):
-            sound_path = find_sound_file(cfg)
+            sound_path, resolved_lang = find_sound_file(cfg, catalog)
             if sound_path:
                 try:
                     vol = float(cfg.get("volume", 0.75))
@@ -298,7 +402,7 @@ def main() -> int:
                     vol = 0.75
                 play_detached(sound_path, vol)
             else:
-                trigger_background_fetch()
+                trigger_background_fetch(resolved_lang)
     except Exception:
         # Never block or break the agent loop on notification errors
         pass
