@@ -1,0 +1,46 @@
+name: Submit Authentic Warcraft III Voice / Language
+description: Propose genuine Blizzard Warcraft III completion audio lines for a missing language or faction.
+title: "[Voice]: "
+labels: ["enhancement", "audio-dub"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        We only accept **100% authentic Blizzard Warcraft III / Reforged** voice clips (no AI TTS, no non-Warcraft games).
+  - type: input
+    id: lang
+    attributes:
+      label: Language & Code
+      placeholder: "e.g. Spanish (es) / Italian (it) / Polish (pl) / Korean (ko) / Traditional Chinese (zh-tw)"
+    validations:
+      required: true
+  - type: input
+    id: faction
+    attributes:
+      label: Unit / Faction & Exact Quote
+      placeholder: 'e.g. Alliance Knight — "¡Investigación completada!"'
+    validations:
+      required: true
+  - type: input
+    id: url
+    attributes:
+      label: Commit-Pinned Raw Audio URL (.wav or .mp3)
+      placeholder: "https://raw.githubusercontent.com/<owner>/<repo>/<40-char-sha>/path/to/file.wav"
+    validations:
+      required: true
+  - type: input
+    id: sha256
+    attributes:
+      label: SHA-256 Checksum
+      placeholder: "64-character hex string from `shasum -a 256`"
+    validations:
+      required: false
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: Authenticity Checklist
+      options:
+        - label: This clip is an authentic official Warcraft III / Reforged voice line (not AI TTS).
+          required: true
+        - label: This clip actually announces completion (Research complete / Work complete / Job's done / Building complete).
+          required: true

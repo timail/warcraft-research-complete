@@ -1,0 +1,813 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Warcraft Research Complete — Babylon Mode Soundboard</title>
+  <meta name="description" content="Spin Babylon Mode: hear authentic Warcraft III completion voice lines in 7+ languages. Native zero-daemon plugin for T3 Code & Antigravity." />
+  <link rel="icon" type="image/svg+xml" href="./logo.svg" />
+  <style>
+    :root {
+      --bg: #080d1a;
+      --panel: #10192e;
+      --panel-2: #16223d;
+      --border: #263659;
+      --gold: #f5b942;
+      --gold-dim: #b68023;
+      --gold-glow: rgba(245, 185, 66, 0.32);
+      --arcane: #38bdf8;
+      --arcane-glow: rgba(56, 189, 248, 0.25);
+      --text: #edf2ff;
+      --muted: #93a4c7;
+      --ok: #34d399;
+      --warn: #fbbf24;
+      --radius: 14px;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background:
+        radial-gradient(900px 520px at 50% -10%, rgba(56, 189, 248, 0.16), transparent 65%),
+        radial-gradient(700px 420px at 85% 20%, rgba(245, 185, 66, 0.10), transparent 60%),
+        var(--bg);
+      color: var(--text);
+      font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+
+    a { color: var(--arcane); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    .wrap {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 28px 18px 64px;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 24px;
+    }
+
+    .logo {
+      width: 68px;
+      height: 68px;
+      margin-bottom: 10px;
+      filter: drop-shadow(0 0 18px var(--gold-glow));
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: clamp(1.7rem, 4.2vw, 2.45rem);
+      letter-spacing: -0.02em;
+      background: linear-gradient(180deg, #fff5d6 0%, var(--gold) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .subtitle {
+      margin: 0 auto;
+      max-width: 640px;
+      color: var(--muted);
+      font-size: 1rem;
+    }
+
+    .stage {
+      background: linear-gradient(180deg, rgba(22, 34, 61, 0.92), rgba(16, 25, 46, 0.96));
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 28px 22px 24px;
+      text-align: center;
+      box-shadow: 0 20px 55px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .stage.playing {
+      border-color: var(--gold);
+      box-shadow: 0 0 0 1px var(--gold-glow), 0 20px 55px rgba(0, 0, 0, 0.52), 0 0 38px var(--arcane-glow);
+    }
+
+    .spin-btn {
+      appearance: none;
+      border: 2px solid var(--gold);
+      background: linear-gradient(180deg, #274072 0%, #16284c 100%);
+      color: #fff8e1;
+      font-size: clamp(1.1rem, 2.8vw, 1.35rem);
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      padding: 16px 34px;
+      border-radius: 999px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      box-shadow: 0 8px 26px rgba(0, 0, 0, 0.45), 0 0 24px var(--gold-glow);
+      transition: transform 0.12s ease, box-shadow 0.2s ease, filter 0.15s ease;
+      user-select: none;
+    }
+
+    .spin-btn:hover {
+      transform: translateY(-2px);
+      filter: brightness(1.1);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55), 0 0 34px var(--gold-glow);
+    }
+
+    .spin-btn:active { transform: translateY(1px) scale(0.985); }
+
+    .spin-hint {
+      margin-top: 8px;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    .kbd {
+      display: inline-block;
+      padding: 1px 6px;
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      background: rgba(255, 255, 255, 0.05);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.78rem;
+      color: var(--text);
+    }
+
+    .now-playing {
+      margin: 22px auto 12px;
+      min-height: 112px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .np-meta {
+      display: inline-flex;
+      align-items: center;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+
+    .pill {
+      padding: 3px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.04);
+      font-weight: 600;
+      font-size: 0.8rem;
+      color: var(--text);
+    }
+
+    .pill.gold { border-color: rgba(245, 185, 66, 0.45); color: #fde68a; background: rgba(245, 185, 66, 0.1); }
+    .pill.blue { border-color: rgba(56, 189, 248, 0.45); color: #bae6fd; background: rgba(56, 189, 248, 0.1); }
+
+    .np-quote {
+      font-size: clamp(1.35rem, 4vw, 2rem);
+      font-weight: 800;
+      color: #ffffff;
+      margin: 2px 0 0;
+      letter-spacing: -0.01em;
+    }
+
+    .np-trans {
+      font-size: 0.94rem;
+      color: var(--muted);
+      min-height: 1.4em;
+    }
+
+    .bars {
+      display: inline-flex;
+      align-items: flex-end;
+      gap: 4px;
+      height: 18px;
+      margin-top: 6px;
+      opacity: 0.25;
+      transition: opacity 0.2s ease;
+    }
+
+    .stage.playing .bars { opacity: 1; }
+    .bars span {
+      width: 4px;
+      height: 6px;
+      border-radius: 3px;
+      background: var(--gold);
+    }
+
+    .stage.playing .bars span {
+      animation: bounce 0.6s infinite ease-in-out alternate;
+    }
+    .bars span:nth-child(2) { animation-delay: 0.1s; background: var(--arcane); }
+    .bars span:nth-child(3) { animation-delay: 0.2s; }
+    .bars span:nth-child(4) { animation-delay: 0.15s; background: var(--arcane); }
+    .bars span:nth-child(5) { animation-delay: 0.05s; }
+
+    @keyframes bounce {
+      from { height: 4px; }
+      to { height: 18px; }
+    }
+
+    .controls-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      margin-top: 12px;
+      padding-top: 14px;
+      border-top: 1px solid rgba(255, 255, 255, 0.06);
+      font-size: 0.86rem;
+      color: var(--muted);
+    }
+
+    .vol-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    input[type="range"] {
+      accent-color: var(--gold);
+      width: 110px;
+      cursor: pointer;
+    }
+
+    .history {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 6px;
+      margin-top: 12px;
+      min-height: 24px;
+    }
+
+    .hist-chip {
+      font-size: 0.76rem;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      color: var(--muted);
+    }
+
+    .section {
+      margin-top: 26px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px 20px;
+    }
+
+    .section-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .section h2 {
+      margin: 0;
+      font-size: 1.05rem;
+      color: #fde68a;
+    }
+
+    .tiny-btn {
+      appearance: none;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 4px 10px;
+      border-radius: 8px;
+      font-size: 0.78rem;
+      cursor: pointer;
+    }
+
+    .tiny-btn:hover { border-color: var(--gold); color: #fde68a; }
+
+    .pool-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .lang-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 11px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--muted);
+      font-size: 0.86rem;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+
+    .lang-chip.active {
+      border-color: var(--gold);
+      color: #fff;
+      background: rgba(245, 185, 66, 0.14);
+    }
+
+    .lang-chip .solo {
+      font-size: 0.7rem;
+      padding: 1px 5px;
+      border-radius: 5px;
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--muted);
+      margin-left: 2px;
+    }
+
+    .lang-chip .solo:hover {
+      background: var(--arcane);
+      color: #041021;
+    }
+
+    .cmd-box {
+      margin-top: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: #060b16;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      overflow-x: auto;
+    }
+
+    .cmd-box code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.85rem;
+      color: #bae6fd;
+      white-space: pre;
+    }
+
+    .copy-btn {
+      flex-shrink: 0;
+      appearance: none;
+      border: 1px solid var(--gold-dim);
+      background: rgba(245, 185, 66, 0.14);
+      color: #fde68a;
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .copy-btn:hover { background: rgba(245, 185, 66, 0.25); }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    .voice-btn {
+      appearance: none;
+      text-align: left;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 10px 12px;
+      color: var(--text);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      transition: border-color 0.14s ease, transform 0.1s ease;
+    }
+
+    .voice-btn:hover {
+      border-color: var(--arcane);
+      transform: translateY(-1px);
+    }
+
+    .voice-btn.active {
+      border-color: var(--gold);
+      box-shadow: 0 0 14px var(--gold-glow);
+    }
+
+    .v-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .v-quote {
+      font-weight: 700;
+      font-size: 0.94rem;
+      color: #fff;
+    }
+
+    .v-sub {
+      font-size: 0.76rem;
+      color: var(--muted);
+    }
+
+    .lang-group { margin-top: 16px; }
+    .lang-group:first-child { margin-top: 4px; }
+    .lang-title {
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: #dbeafe;
+      margin: 0 0 6px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    details {
+      margin-top: 18px;
+      border-top: 1px solid var(--border);
+      padding-top: 14px;
+    }
+
+    summary {
+      cursor: pointer;
+      color: var(--muted);
+      font-size: 0.9rem;
+      font-weight: 600;
+    }
+
+    summary:hover { color: var(--text); }
+
+    footer {
+      margin-top: 32px;
+      text-align: center;
+      font-size: 0.84rem;
+      color: var(--muted);
+    }
+
+    .err-banner {
+      color: #fca5a5;
+      font-size: 0.86rem;
+      margin-top: 8px;
+      min-height: 1.2em;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <img class="logo" src="./logo.svg" alt="Warcraft Research Complete" />
+      <h1>Warcraft Research Complete</h1>
+      <p class="subtitle">
+        <strong>Babylon Mode by default</strong> for <strong>T3 Code</strong> &amp; <strong>Google Antigravity</strong> —
+        every finished agent turn plays an authentic Warcraft III completion voice line in a different random language.
+      </p>
+    </header>
+
+    <section class="stage" id="stage">
+      <button class="spin-btn" id="spinBtn" type="button">
+        <span>🎲</span>
+        <span>SPIN BABYLON MODE</span>
+      </button>
+      <div class="spin-hint">Press <span class="kbd">Space</span> or tap to roll a different language every time (never repeats twice in a row)</div>
+
+      <div class="now-playing">
+        <div class="np-meta" id="npMeta">
+          <span class="pill gold">7 authentic completion languages · 30 clips</span>
+        </div>
+        <div class="np-quote" id="npQuote">Tap Spin to hear Babylon Mode</div>
+        <div class="np-trans" id="npTrans">Zero background daemons · ~45 ms native Antigravity Stop hook</div>
+        <div class="bars" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
+      </div>
+
+      <div class="err-banner" id="errBanner"></div>
+
+      <div class="controls-row">
+        <label class="vol-wrap">
+          <span>Volume</span>
+          <input id="volSlider" type="range" min="0" max="1" step="0.05" value="0.75" />
+          <span id="volLabel">75%</span>
+        </label>
+        <span id="poolSummary">Pool: All 7 completion languages</span>
+      </div>
+
+      <div class="history" id="history"></div>
+    </section>
+
+    <section class="section">
+      <div class="section-head">
+        <h2>Lowkey Option: Customize Language Pool (or Pick Just One)</h2>
+        <div>
+          <button class="tiny-btn" id="btnAll" type="button">All 7 (Babylon)</button>
+          <button class="tiny-btn" id="btnTop3" type="button">EN + RU + ZH</button>
+        </div>
+      </div>
+      <div class="pool-chips" id="poolChips"></div>
+      <div class="cmd-box">
+        <code id="installCmd">git clone https://github.com/timail/warcraft-research-complete.git &amp;&amp; cd warcraft-research-complete &amp;&amp; ./scripts/install-t3.sh --mute-t3</code>
+        <button class="copy-btn" id="copyBtn" type="button">Copy</button>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="section-head">
+        <h2>All Authentic Completion Clips (Click Any Voice to Play)</h2>
+        <a href="https://github.com/timail/warcraft-research-complete/issues/new?template=new-voice.yml" target="_blank" rel="noopener">
+          + Submit missing WC3 dub (ES / PL / KO / IT / ZH-TW)
+        </a>
+      </div>
+      <div id="completeGrid">Loading catalog...</div>
+
+      <details>
+        <summary>Bonus unit-ready clips (KO, ES, PL, DE Orc, CS Orc — opt-in, excluded from default Babylon completion pool)</summary>
+        <div id="readyGrid"></div>
+      </details>
+    </section>
+
+    <footer>
+      <p>
+        <a href="https://github.com/timail/warcraft-research-complete" target="_blank" rel="noopener">GitHub Repo (MIT)</a> ·
+        <a href="https://github.com/timail/warcraft-research-complete/releases" target="_blank" rel="noopener">Releases</a> ·
+        <a href="https://github.com/timail/warcraft-research-complete/blob/main/docs/README.ru.md" target="_blank" rel="noopener">Русский</a> ·
+        <a href="https://github.com/timail/warcraft-research-complete/blob/main/docs/README.zh-cn.md" target="_blank" rel="noopener">简体中文</a>
+      </p>
+      <p>Audio is streamed directly in-browser via Web Audio API from SHA-256 pinned community archives. Warcraft III audio assets are &copy; Blizzard Entertainment.</p>
+    </footer>
+  </div>
+
+  <script>
+    const state = {
+      catalog: null,
+      audioCtx: null,
+      currentSource: null,
+      bufferCache: new Map(),
+      activePool: new Set(),
+      completeLangs: [],
+      lastLang: "",
+      volume: 0.75,
+      history: [],
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    function ensureAudioCtx() {
+      if (!state.audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        state.audioCtx = new AC();
+      }
+      if (state.audioCtx.state === "suspended") {
+        state.audioCtx.resume();
+      }
+      return state.audioCtx;
+    }
+
+    async function decodeUrl(url) {
+      if (state.bufferCache.has(url)) return state.bufferCache.get(url);
+      const res = await fetch(url, { mode: "cors" });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const arr = await res.arrayBuffer();
+      const ctx = ensureAudioCtx();
+      const decoded = await ctx.decodeAudioData(arr.slice(0));
+      state.bufferCache.set(url, decoded);
+      return decoded;
+    }
+
+    async function playVoice(lcode, vkey, btnEl = null) {
+      const lmeta = state.catalog.languages[lcode];
+      const vmeta = lmeta.voices[vkey];
+      const stage = $("stage");
+      $("errBanner").textContent = "";
+
+      document.querySelectorAll(".voice-btn.active").forEach((b) => b.classList.remove("active"));
+      if (btnEl) btnEl.classList.add("active");
+
+      const tierLabel = vmeta.tier === "research" ? "Research Complete" : (vmeta.tier === "work" ? "Work Complete" : "Unit Ready");
+      $("npMeta").innerHTML = `
+        <span class="pill gold">${lmeta.flag || ""} ${lmeta.name} (${lcode})</span>
+        <span class="pill blue">${vmeta.label}</span>
+        <span class="pill">${tierLabel}</span>
+      `;
+      $("npQuote").textContent = `“${vmeta.quote}”`;
+      $("npTrans").textContent = vmeta.translation && vmeta.translation !== vmeta.quote
+        ? `“${vmeta.translation}”`
+        : "Authentic Warcraft III dub";
+
+      try {
+        const ctx = ensureAudioCtx();
+        if (state.currentSource) {
+          try { state.currentSource.stop(); } catch (_) {}
+          state.currentSource = null;
+        }
+        stage.classList.add("playing");
+        const buf = await decodeUrl(vmeta.url);
+        const src = ctx.createBufferSource();
+        const gain = ctx.createGain();
+        gain.gain.value = state.volume;
+        src.buffer = buf;
+        src.connect(gain);
+        gain.connect(ctx.destination);
+        src.onended = () => {
+          if (state.currentSource === src) {
+            stage.classList.remove("playing");
+            state.currentSource = null;
+          }
+        };
+        state.currentSource = src;
+        src.start(0);
+
+        state.history.unshift(`${lmeta.flag || ""} ${lcode}/${vkey}`);
+        state.history = state.history.slice(0, 6);
+        $("history").innerHTML = state.history
+          .map((item) => `<span class="hist-chip">${item}</span>`)
+          .join("");
+      } catch (err) {
+        stage.classList.remove("playing");
+        $("errBanner").textContent = `Could not stream clip (${err.message}). Try another voice or check network access to GitHub.`;
+      }
+    }
+
+    function spinBabylon() {
+      if (!state.catalog) return;
+      const pool = Array.from(state.activePool);
+      if (pool.length === 0) return;
+
+      let candidates = pool;
+      if (pool.length > 1 && state.lastLang) {
+        const filtered = pool.filter((c) => c !== state.lastLang);
+        if (filtered.length > 0) candidates = filtered;
+      }
+      const chosenLang = candidates[Math.floor(Math.random() * candidates.length)];
+      state.lastLang = chosenLang;
+
+      const lmeta = state.catalog.languages[chosenLang];
+      const completeEntries = Object.entries(lmeta.voices).filter(([, v]) => (v.event || "complete") === "complete");
+      const entries = completeEntries.length > 0 ? completeEntries : Object.entries(lmeta.voices);
+      const [vkey] = entries[Math.floor(Math.random() * entries.length)];
+
+      const btn = document.querySelector(`.voice-btn[data-lang="${chosenLang}"][data-voice="${vkey}"]`);
+      playVoice(chosenLang, vkey, btn);
+    }
+
+    function updateInstallCmd() {
+      const selected = state.completeLangs.filter((c) => state.activePool.has(c));
+      let flag = "";
+      if (selected.length === state.completeLangs.length) {
+        $("poolSummary").textContent = `Pool: All ${selected.length} completion languages (Babylon default)`;
+        flag = "";
+      } else if (selected.length === 1) {
+        const name = state.catalog.languages[selected[0]].name;
+        $("poolSummary").textContent = `Pool: Single language (${name})`;
+        flag = ` --lang ${selected[0]}`;
+      } else {
+        $("poolSummary").textContent = `Pool: Babylon subset (${selected.join(", ")})`;
+        flag = ` --langs ${selected.join(",")}`;
+      }
+      $("installCmd").textContent =
+        `git clone https://github.com/timail/warcraft-research-complete.git && cd warcraft-research-complete && ./scripts/install-t3.sh${flag} --mute-t3`;
+    }
+
+    function renderPoolChips() {
+      const wrap = $("poolChips");
+      wrap.innerHTML = "";
+      for (const lcode of state.completeLangs) {
+        const lmeta = state.catalog.languages[lcode];
+        const chip = document.createElement("div");
+        chip.className = "lang-chip" + (state.activePool.has(lcode) ? " active" : "");
+        chip.innerHTML = `<span>${lmeta.flag || ""}</span><span>${lmeta.nativeName}</span><span class="solo" title="Use only ${lmeta.name}">solo</span>`;
+        chip.addEventListener("click", (e) => {
+          if (e.target.classList.contains("solo")) {
+            state.activePool = new Set([lcode]);
+          } else if (state.activePool.has(lcode)) {
+            if (state.activePool.size > 1) state.activePool.delete(lcode);
+          } else {
+            state.activePool.add(lcode);
+          }
+          renderPoolChips();
+          updateInstallCmd();
+        });
+        wrap.appendChild(chip);
+      }
+    }
+
+    function renderGrids() {
+      const completeWrap = $("completeGrid");
+      const readyWrap = $("readyGrid");
+      completeWrap.innerHTML = "";
+      readyWrap.innerHTML = "";
+
+      for (const [lcode, lmeta] of Object.entries(state.catalog.languages)) {
+        const comp = Object.entries(lmeta.voices).filter(([, v]) => (v.event || "complete") === "complete");
+        const rdy = Object.entries(lmeta.voices).filter(([, v]) => v.event === "ready");
+
+        if (comp.length > 0) {
+          const group = document.createElement("div");
+          group.className = "lang-group";
+          group.innerHTML = `<div class="lang-title"><span>${lmeta.flag || ""}</span><span>${lmeta.name} (${lmeta.nativeName})</span></div>`;
+          const grid = document.createElement("div");
+          grid.className = "grid";
+          for (const [vkey, vmeta] of comp) {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "voice-btn";
+            btn.dataset.lang = lcode;
+            btn.dataset.voice = vkey;
+            btn.innerHTML = `
+              <div class="v-top"><span>${vmeta.label}</span><span>${vmeta.tier === "research" ? "Research" : "Work"}</span></div>
+              <div class="v-quote">${vmeta.quote}</div>
+              <div class="v-sub">${vmeta.translation !== vmeta.quote ? vmeta.translation : vkey}</div>
+            `;
+            btn.addEventListener("click", () => playVoice(lcode, vkey, btn));
+            grid.appendChild(btn);
+          }
+          group.appendChild(grid);
+          completeWrap.appendChild(group);
+        }
+
+        if (rdy.length > 0) {
+          const group = document.createElement("div");
+          group.className = "lang-group";
+          group.innerHTML = `<div class="lang-title"><span>${lmeta.flag || ""}</span><span>${lmeta.name} (${lmeta.nativeName})</span></div>`;
+          const grid = document.createElement("div");
+          grid.className = "grid";
+          for (const [vkey, vmeta] of rdy) {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "voice-btn";
+            btn.dataset.lang = lcode;
+            btn.dataset.voice = vkey;
+            btn.innerHTML = `
+              <div class="v-top"><span>${vmeta.label}</span><span>Ready</span></div>
+              <div class="v-quote">${vmeta.quote}</div>
+              <div class="v-sub">${vmeta.translation}</div>
+            `;
+            btn.addEventListener("click", () => playVoice(lcode, vkey, btn));
+            grid.appendChild(btn);
+          }
+          group.appendChild(grid);
+          readyWrap.appendChild(group);
+        }
+      }
+    }
+
+    async function init() {
+      let res = await fetch("./catalog.json");
+      if (!res.ok) res = await fetch("../scripts/catalog.json");
+      state.catalog = await res.json();
+
+      state.completeLangs = Object.entries(state.catalog.languages)
+        .filter(([, m]) => Object.values(m.voices).some((v) => (v.event || "complete") === "complete"))
+        .map(([k]) => k);
+      state.activePool = new Set(state.completeLangs);
+
+      renderPoolChips();
+      renderGrids();
+      updateInstallCmd();
+    }
+
+    $("spinBtn").addEventListener("click", spinBabylon);
+    window.addEventListener("keydown", (e) => {
+      if (e.code === "Space" && e.target === document.body) {
+        e.preventDefault();
+        spinBabylon();
+      }
+    });
+
+    $("volSlider").addEventListener("input", (e) => {
+      state.volume = parseFloat(e.target.value);
+      $("volLabel").textContent = `${Math.round(state.volume * 100)}%`;
+    });
+
+    $("btnAll").addEventListener("click", () => {
+      state.activePool = new Set(state.completeLangs);
+      renderPoolChips();
+      updateInstallCmd();
+    });
+
+    $("btnTop3").addEventListener("click", () => {
+      state.activePool = new Set(["en", "ru", "zh-cn"]);
+      renderPoolChips();
+      updateInstallCmd();
+    });
+
+    $("copyBtn").addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText($("installCmd").textContent);
+        $("copyBtn").textContent = "Copied!";
+        setTimeout(() => { $("copyBtn").textContent = "Copy"; }, 1400);
+      } catch (_) {}
+    });
+
+    init().catch((err) => {
+      $("completeGrid").textContent = `Failed to load catalog.json: ${err.message}`;
+    });
+  </script>
+</body>
+</html>

@@ -1,60 +1,43 @@
 ---
 name: warcraft-sound
 description: >-
-  Configure language, Babylon random-language mode, faction voice, volume, mute/unmute,
-  or test authentic Warcraft III "Research complete" / "Job's done" completion sounds
-  across 10 languages. Use when the user asks to enable Babylon mode, test, switch
-  languages/voices, or configure Warcraft alerts.
+  Configure Babylon Mode (default random Warcraft III language every turn), pick
+  specific languages or a single language, adjust volume, mute/unmute, or test
+  authentic Warcraft III completion alerts. Use when the user asks to test, mute,
+  switch languages/voices, or configure Warcraft sounds.
 ---
 
-# Warcraft Research Complete Sound Settings
+# Warcraft Research Complete — Babylon Mode Controls
 
-Manage authentic Warcraft III completion voice lines played on the Antigravity `Stop` hook across **10 languages** (`en`, `ru`, `zh-cn`, `de`, `fr`, `cs`, `ko`, `es`, `pt-br`, `pl`) plus **Babylon mode** (`babylon` / `вавилон` — picks a different random language on every turn without repeating!).
+Controls the native Antigravity `Stop` hook that plays authentic Warcraft III completion voice lines in **Babylon Mode** by default (a different random language on every turn, never repeating twice in a row).
 
-## Available Languages & Voices (37 authentic clips)
+## How to Run the Config Helper
 
-Run `../../scripts/configure.sh list` (relative to this skill directory) to inspect all languages, voices, quotes, and local download status:
-
-- `babylon` / `вавилон`: Uniform random language on every turn (never repeats the same language twice in a row!)
-- `en` (English): `human`, `orc`, `undead`, `nightelf`, `naga`, `peon`, `peasant`, `acolyte`, `random`
-- `ru` (Русский): `human`, `orc`, `undead`, `nightelf`, `naga`, `peon`, `peasant`, `acolyte`, `random`
-- `zh-cn` (简体中文): `human`, `orc`, `undead`, `nightelf`, `naga`, `peon`, `peasant`, `acolyte`, `random`
-- `de` (Deutsch): `undead`, `acolyte`, `orc`, `random`
-- `fr` (Français): `human`, `orc`, `random`
-- `cs` (Čeština): `human`, `orc`, `random`
-- `ko` (한국어): `human`, `orc`, `random`
-- `es` (Español): `orc`, `human`, `random`
-- `pt-br` (Português BR): `human`
-- `pl` (Polski): `orc`
-
-## Commands
-
-Run `../../scripts/configure.sh` (relative to this skill directory):
+Prefer `warcraft-sound` if installed on `$PATH`; otherwise resolve `scripts/configure.sh` relative to this `SKILL.md` file's parent plugin directory (`<plugin_root>/scripts/configure.sh` — do **not** run relative `../../scripts/configure.sh` from a workspace directory).
 
 ```bash
-# Enable Babylon mode across all 10 languages (or a custom subset)
-../../scripts/configure.sh babylon
-../../scripts/configure.sh babylon en,ru,zh-cn,de,fr
+# Test Babylon Mode right now
+warcraft-sound test
 
-# List all 10 languages, 37 voices, quotes, and download status
-../../scripts/configure.sh list
+# Enable full Babylon Mode (all 7 authentic completion languages: en, ru, zh-cn, de, fr, cs, pt-br)
+warcraft-sound babylon
 
-# Switch to a specific language (auto-downloads & SHA-256 verifies the pack)
-../../scripts/configure.sh lang en
-../../scripts/configure.sh lang ru
-../../scripts/configure.sh lang zh-cn
+# Lowkey option: pick a subset of languages (or a single language)
+warcraft-sound langs en,ru,zh-cn
+warcraft-sound langs ru
 
-# Switch voice / faction
-../../scripts/configure.sh faction undead
-../../scripts/configure.sh faction random
+# List all languages, voices, quotes, translations, and download status
+warcraft-sound list
 
-# Test current mode or preview Babylon / any language
-../../scripts/configure.sh test
-../../scripts/configure.sh test babylon
-../../scripts/configure.sh test zh-cn undead
+# Switch voice / faction (or random)
+warcraft-sound faction undead
+warcraft-sound faction random
 
 # Adjust volume (0.0 – 1.0) or mute / unmute
-../../scripts/configure.sh volume 0.5
-../../scripts/configure.sh disable
-../../scripts/configure.sh enable
+warcraft-sound volume 0.5
+warcraft-sound mute
+warcraft-sound enable
+
+# Use any custom local .wav / .mp3 / .aiff file
+warcraft-sound custom-sound /path/to/sound.mp3
 ```

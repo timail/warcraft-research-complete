@@ -1,0 +1,44 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Check bash syntax and shellcheck
+        run: |
+          bash -n scripts/*.sh
+          shellcheck scripts/*.sh
+
+      - name: Run unit and integration tests
+        run: python3 -m unittest discover -s tests -v
+
+      - name: Verify SKILL.md frontmatter and plugin manifest
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          plugin = json.loads(Path("plugin.json").read_text(encoding="utf-8"))
+          for key in ("name", "displayName", "version", "description", "logo", "author"):
+              assert plugin.get(key), f"Missing plugin.json field: {key}"
+          assert (Path(plugin["logo"])).is_file(), "Logo file missing"
+
+          hooks = json.loads(Path("hooks.json").read_text(encoding="utf-8"))
+          assert "Stop" in hooks["warcraft-research-complete"]
+
+          skill = Path("skills/warcraft-sound/SKILL.md").read_text(encoding="utf-8")
+          assert skill.startswith("---") and "name: warcraft-sound" in skill
+          print("Manifest and skill checks OK")
+          PY

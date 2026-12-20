@@ -1,32 +1,32 @@
 {
   "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "warcraft-research-complete",
-  "displayName": "Warcraft Research Complete",
-  "version": "1.2.0",
-  "description": "Plays authentic Warcraft III 'Research complete' & 'Job's done' voice lines across 10 languages + Babylon mode when an agent finishes a turn in T3 Code or Antigravity.",
+  "displayName": "Warcraft Research Complete (Babylon Mode)",
+  "version": "1.3.0",
+  "description": "Babylon Mode by default: plays a different authentic Warcraft III completion voice line in a random language every time your agent finishes a turn in T3 Code or Antigravity.",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [
-    "Enable Babylon mode for random Warcraft languages on every turn",
-    "List all 10 Warcraft notification languages and voices",
-    "Test the Warcraft notification sound"
+    "Test Babylon Mode Warcraft notification sound",
+    "Limit Warcraft notifications to en,ru,zh-cn",
+    "Mute Warcraft notification sounds"
   ],
   "author": {
     "name": "timail",
     "url": "https://github.com/timail"
   },
-  "homepage": "https://github.com/timail/warcraft-research-complete",
+  "homepage": "https://timail.github.io/warcraft-research-complete/",
   "repository": "https://github.com/timail/warcraft-research-complete",
   "license": "MIT",
   "keywords": [
     "warcraft",
     "warcraft-3",
+    "babylon",
     "sound",
     "notification",
     "t3-code",
     "hooks",
     "audio",
     "peon-ping",
-    "babylon",
     "multilingual"
   ]
 }

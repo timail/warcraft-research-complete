@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "aliases": {
     "cz": "cs",
     "pt": "pt-br",
@@ -24,62 +24,87 @@
     "en": {
       "name": "English",
       "nativeName": "English",
+      "flag": "🇬🇧",
       "defaultFaction": "human",
       "voices": {
         "human": {
           "file": "human.wav",
           "label": "Alliance Knight",
           "quote": "Research complete.",
-          "url": "https://raw.githubusercontent.com/CorrieJ98/HereBeGoblins/master/assets/Audio/WC3%20Audio/Miscellaneous/Buildings/Human/KnightResearchComplete1.wav",
+          "translation": "Research complete.",
+          "event": "complete",
+          "tier": "research",
+          "url": "https://raw.githubusercontent.com/CorrieJ98/HereBeGoblins/fbee3e5d4192d622e17281fd15a52f462cf42e4c/assets/Audio/WC3%20Audio/Miscellaneous/Buildings/Human/KnightResearchComplete1.wav",
           "sha256": "0bcbecc141383a9f4e3145c350e18d59cb054e9fc514acdea7b5bd697c51e1dc"
         },
         "orc": {
           "file": "orc.wav",
           "label": "Horde Grunt",
           "quote": "Research complete.",
-          "url": "https://raw.githubusercontent.com/CorrieJ98/HereBeGoblins/master/assets/Audio/WC3%20Audio/Miscellaneous/Buildings/Orc/GruntResearchComplete1.wav",
+          "translation": "Research complete.",
+          "event": "complete",
+          "tier": "research",
+          "url": "https://raw.githubusercontent.com/CorrieJ98/HereBeGoblins/fbee3e5d4192d622e17281fd15a52f462cf42e4c/assets/Audio/WC3%20Audio/Miscellaneous/Buildings/Orc/GruntResearchComplete1.wav",
           "sha256": "fb84fe4b284b416e3d3bb5ce5ab5d9c175419446a8fc16f93b42173d007aac30"
         },
         "undead": {
           "file": "undead.wav",
           "label": "Undead Necromancer",
           "quote": "Research complete.",
-          "url": "https://raw.githubusercontent.com/CorrieJ98/HereBeGoblins/master/assets/Audio/WC3%20Audio/Miscellaneous/Buildings/Undead/NecromancerResearchComplete1.wav",
+          "translation": "Research complete.",
+          "event": "complete",
+          "tier": "research",
+          "url": "https://raw.githubusercontent.com/CorrieJ98/HereBeGoblins/fbee3e5d4192d622e17281fd15a52f462cf42e4c/assets/Audio/WC3%20Audio/Miscellaneous/Buildings/Undead/NecromancerResearchComplete1.wav",
           "sha256": "21ed50b4bdfd41ae8ce091e8de0bfabf3a13a4dbf68fffd0c15571b9de42cfa0"
         },
         "nightelf": {
           "file": "nightelf.wav",
           "label": "Night Elf Sentinel",
           "quote": "Research finished.",
-          "url": "https://raw.githubusercontent.com/CorrieJ98/HereBeGoblins/master/assets/Audio/WC3%20Audio/Miscellaneous/Buildings/NightElf/SentinelResearchComplete1.wav",
+          "translation": "Research finished.",
+          "event": "complete",
+          "tier": "research",
+          "url": "https://raw.githubusercontent.com/CorrieJ98/HereBeGoblins/fbee3e5d4192d622e17281fd15a52f462cf42e4c/assets/Audio/WC3%20Audio/Miscellaneous/Buildings/NightElf/SentinelResearchComplete1.wav",
           "sha256": "9b9448711c8d183dfc1f1761a82230bf829a0f336a6a61926f6b64ba575d70a7"
         },
         "naga": {
           "file": "naga.wav",
           "label": "Naga",
           "quote": "Research complete.",
-          "url": "https://raw.githubusercontent.com/CorrieJ98/HereBeGoblins/master/assets/Audio/WC3%20Audio/Interface/Warning/Naga/NagaResearchComplete1.wav",
+          "translation": "Research complete.",
+          "event": "complete",
+          "tier": "research",
+          "url": "https://raw.githubusercontent.com/CorrieJ98/HereBeGoblins/fbee3e5d4192d622e17281fd15a52f462cf42e4c/assets/Audio/WC3%20Audio/Interface/Warning/Naga/NagaResearchComplete1.wav",
           "sha256": "11ea010a0c451c6571dfdd3069bd9a458a3bd930923bfde28197dffbd47de757"
         },
         "peon": {
           "file": "peon.wav",
           "label": "Orc Peon",
           "quote": "Work complete.",
-          "url": "https://raw.githubusercontent.com/PeonPing/og-packs/main/peon/sounds/PeonWorkComplete.wav",
+          "translation": "Work complete.",
+          "event": "complete",
+          "tier": "work",
+          "url": "https://raw.githubusercontent.com/PeonPing/og-packs/5d1245fe0188c8da775ca8875c32ee7bf8d92c57/peon/sounds/PeonWorkComplete.wav",
           "sha256": "e6d666c474ea82b2e4b6f22756a9e95218fa2f6053a138f68e6237e196803ae6"
         },
         "peasant": {
           "file": "peasant.wav",
           "label": "Human Peasant",
           "quote": "Job's done!",
-          "url": "https://raw.githubusercontent.com/PeonPing/og-packs/main/peasant/sounds/PeasantJobDone.wav",
+          "translation": "Job's done!",
+          "event": "complete",
+          "tier": "work",
+          "url": "https://raw.githubusercontent.com/PeonPing/og-packs/5d1245fe0188c8da775ca8875c32ee7bf8d92c57/peasant/sounds/PeasantJobDone.wav",
           "sha256": "32dc9c5630967c5112ca7cd1b58c1ccdb04e5891d7bbb23c99d4b393f1fcb3b6"
         },
         "acolyte": {
           "file": "acolyte.wav",
           "label": "Undead Acolyte",
           "quote": "Summoning is complete.",
-          "url": "https://raw.githubusercontent.com/CorrieJ98/HereBeGoblins/master/assets/Audio/WC3%20Audio/Miscellaneous/Buildings/Undead/AcolyteBuildingComplete1.wav",
+          "translation": "Summoning is complete.",
+          "event": "complete",
+          "tier": "work",
+          "url": "https://raw.githubusercontent.com/CorrieJ98/HereBeGoblins/fbee3e5d4192d622e17281fd15a52f462cf42e4c/assets/Audio/WC3%20Audio/Miscellaneous/Buildings/Undead/AcolyteBuildingComplete1.wav",
           "sha256": "e7166e6d8e9e5003671a59fa5a165f763cd0bcdf8e2a2656211d8ee2494a0363"
         }
       }
@@ -87,62 +112,87 @@
     "ru": {
       "name": "Russian",
       "nativeName": "Русский",
+      "flag": "🇷🇺",
       "defaultFaction": "human",
       "voices": {
         "human": {
           "file": "human.mp3",
           "label": "Рыцарь Альянса",
           "quote": "Исследование завершено.",
-          "url": "https://raw.githubusercontent.com/ZephyrVentum/Warcraft3-Soundboard/master/app/src/main/res/raw/knightresearchcomplete1.mp3",
+          "translation": "Research complete.",
+          "event": "complete",
+          "tier": "research",
+          "url": "https://raw.githubusercontent.com/ZephyrVentum/Warcraft3-Soundboard/09106ddd8f35bcdb03b8281a4920289db7f57506/app/src/main/res/raw/knightresearchcomplete1.mp3",
           "sha256": "c490890288a6f6213b5f7993e54ad56e7cc1e3fdffdb0f7ead2ad192d7a1fb91"
         },
         "orc": {
           "file": "orc.mp3",
           "label": "Бугай Орды",
           "quote": "Исследование завершено.",
-          "url": "https://raw.githubusercontent.com/ZephyrVentum/Warcraft3-Soundboard/master/app/src/main/res/raw/gruntresearchcomplete1.mp3",
+          "translation": "Research complete.",
+          "event": "complete",
+          "tier": "research",
+          "url": "https://raw.githubusercontent.com/ZephyrVentum/Warcraft3-Soundboard/09106ddd8f35bcdb03b8281a4920289db7f57506/app/src/main/res/raw/gruntresearchcomplete1.mp3",
           "sha256": "4064ee717cfbc611a7eaef1183800721614c60166febe58e2137cc3506ca0154"
         },
         "undead": {
           "file": "undead.wav",
           "label": "Некромант Нежити",
           "quote": "Исследование завершено.",
-          "url": "https://raw.githubusercontent.com/PeonPing/og-packs/main/acolyte_ru/sounds/NecromancerResearchComplete1.wav",
+          "translation": "Research complete.",
+          "event": "complete",
+          "tier": "research",
+          "url": "https://raw.githubusercontent.com/PeonPing/og-packs/5d1245fe0188c8da775ca8875c32ee7bf8d92c57/acolyte_ru/sounds/NecromancerResearchComplete1.wav",
           "sha256": "d9b74ff59c798dd57e84c73b7cc5b6617a285dde25c46275144f3f875d6379f3"
         },
         "nightelf": {
           "file": "nightelf.mp3",
           "label": "Часовая Ночных эльфов",
           "quote": "Исследование завершено.",
-          "url": "https://raw.githubusercontent.com/ZephyrVentum/Warcraft3-Soundboard/master/app/src/main/res/raw/sentinelresearchcomplete1.mp3",
+          "translation": "Research complete.",
+          "event": "complete",
+          "tier": "research",
+          "url": "https://raw.githubusercontent.com/ZephyrVentum/Warcraft3-Soundboard/09106ddd8f35bcdb03b8281a4920289db7f57506/app/src/main/res/raw/sentinelresearchcomplete1.mp3",
           "sha256": "e1c47d571eed60da1d970df8e6162e5741eeb13bc13e44626fa73688cd80ac4e"
         },
         "naga": {
           "file": "naga.mp3",
           "label": "Наги",
           "quote": "Исследование завершено.",
-          "url": "https://raw.githubusercontent.com/ZephyrVentum/Warcraft3-Soundboard/master/app/src/main/res/raw/nagaresearchcomplete1.mp3",
+          "translation": "Research complete.",
+          "event": "complete",
+          "tier": "research",
+          "url": "https://raw.githubusercontent.com/ZephyrVentum/Warcraft3-Soundboard/09106ddd8f35bcdb03b8281a4920289db7f57506/app/src/main/res/raw/nagaresearchcomplete1.mp3",
           "sha256": "7ac13b78cbddd1eabe6cfbe04741e98413e1afc3bb5719f0436c918629b6ecb0"
         },
         "peon": {
           "file": "peon.wav",
           "label": "Орк-батрак",
           "quote": "Дело сделано!",
-          "url": "https://raw.githubusercontent.com/PeonPing/og-packs/main/peon_ru/sounds/PeonJobDone.wav",
+          "translation": "Work complete!",
+          "event": "complete",
+          "tier": "work",
+          "url": "https://raw.githubusercontent.com/PeonPing/og-packs/5d1245fe0188c8da775ca8875c32ee7bf8d92c57/peon_ru/sounds/PeonJobDone.wav",
           "sha256": "e950bae3f85c89bdc87a2826f7fa251c4afb7b2258fe49441a2b9aa5361c30a1"
         },
         "peasant": {
           "file": "peasant.mp3",
           "label": "Крестьянин",
           "quote": "Готово!",
-          "url": "https://raw.githubusercontent.com/ZephyrVentum/Warcraft3-Soundboard/master/app/src/main/res/raw/peasantbuildingcomplete1.mp3",
+          "translation": "Job's done!",
+          "event": "complete",
+          "tier": "work",
+          "url": "https://raw.githubusercontent.com/ZephyrVentum/Warcraft3-Soundboard/09106ddd8f35bcdb03b8281a4920289db7f57506/app/src/main/res/raw/peasantbuildingcomplete1.mp3",
           "sha256": "d600e224d5547c5700c0bdf5d6c68bd2d3055775645e8d043394b0c2133d66a5"
         },
         "acolyte": {
           "file": "acolyte.wav",
           "label": "Послушник Нежити",
           "quote": "Постройка завершена.",
-          "url": "https://raw.githubusercontent.com/PeonPing/og-packs/main/acolyte_ru/sounds/AcolyteBuildingComplete1.wav",
+          "translation": "Building complete.",
+          "event": "complete",
+          "tier": "work",
+          "url": "https://raw.githubusercontent.com/PeonPing/og-packs/5d1245fe0188c8da775ca8875c32ee7bf8d92c57/acolyte_ru/sounds/AcolyteBuildingComplete1.wav",
           "sha256": "3dc9f760aa998867455508c42071c5ddec8e89c0c862433d96ac08e05933f98c"
         }
       }
@@ -150,62 +200,87 @@
     "zh-cn": {
       "name": "Chinese (Simplified)",
       "nativeName": "简体中文",
+      "flag": "🇨🇳",
       "defaultFaction": "human",
       "voices": {
         "human": {
           "file": "human.wav",
           "label": "人族骑士",
           "quote": "研究完成。",
-          "url": "https://raw.githubusercontent.com/LoveBeforT/war3-chinese-voice/master/sound/buildings/human/knightresearchcomplete1.wav",
+          "translation": "Research complete.",
+          "event": "complete",
+          "tier": "research",
+          "url": "https://raw.githubusercontent.com/LoveBeforT/war3-chinese-voice/b70d3b49577a099e3b5c41318ee3043b89811274/sound/buildings/human/knightresearchcomplete1.wav",
           "sha256": "78a550ffcfb32c52d46d78927180a62f0eab100770fa8a366c641147487c5193"
         },
         "orc": {
           "file": "orc.wav",
           "label": "兽族步兵",
           "quote": "研究完成。",
-          "url": "https://raw.githubusercontent.com/LoveBeforT/war3-chinese-voice/master/sound/buildings/orc/gruntresearchcomplete1.wav",
+          "translation": "Research complete.",
+          "event": "complete",
+          "tier": "research",
+          "url": "https://raw.githubusercontent.com/LoveBeforT/war3-chinese-voice/b70d3b49577a099e3b5c41318ee3043b89811274/sound/buildings/orc/gruntresearchcomplete1.wav",
           "sha256": "c744ad2fd43172e0e9ff6a053688c0e5f391aa6e5e0dc95053a4be4a54fd9eb5"
         },
         "undead": {
           "file": "undead.wav",
           "label": "亡灵巫师",
           "quote": "研究完成。",
-          "url": "https://raw.githubusercontent.com/LoveBeforT/war3-chinese-voice/master/sound/buildings/undead/necromancerresearchcomplete1.wav",
+          "translation": "Research complete.",
+          "event": "complete",
+          "tier": "research",
+          "url": "https://raw.githubusercontent.com/LoveBeforT/war3-chinese-voice/b70d3b49577a099e3b5c41318ee3043b89811274/sound/buildings/undead/necromancerresearchcomplete1.wav",
           "sha256": "8c9a808893d3e13a75ee6023a78f33a4b154ee4bc7c0c1c64fcbf045994919c9"
         },
         "nightelf": {
           "file": "nightelf.wav",
           "label": "暗夜精灵哨兵",
           "quote": "研究完毕。",
-          "url": "https://raw.githubusercontent.com/LoveBeforT/war3-chinese-voice/master/sound/buildings/nightelf/sentinelresearchcomplete1.wav",
+          "translation": "Research finished.",
+          "event": "complete",
+          "tier": "research",
+          "url": "https://raw.githubusercontent.com/LoveBeforT/war3-chinese-voice/b70d3b49577a099e3b5c41318ee3043b89811274/sound/buildings/nightelf/sentinelresearchcomplete1.wav",
           "sha256": "09906159dc4015a6d3f4a586491f89233319ce3063740b06262da351c69ee9f5"
         },
         "naga": {
           "file": "naga.wav",
           "label": "娜迦",
           "quote": "研究完成。",
-          "url": "https://raw.githubusercontent.com/LoveBeforT/war3-chinese-voice/master/sound/interface/warning/naga/nagaresearchcomplete1.wav",
+          "translation": "Research complete.",
+          "event": "complete",
+          "tier": "research",
+          "url": "https://raw.githubusercontent.com/LoveBeforT/war3-chinese-voice/b70d3b49577a099e3b5c41318ee3043b89811274/sound/interface/warning/naga/nagaresearchcomplete1.wav",
           "sha256": "f52bc3c8a22679fdaa51f84d30065fd9dda00d020ded01955e1ce3ef3076c51e"
         },
         "peon": {
           "file": "peon.wav",
           "label": "兽族苦工",
           "quote": "搞定了！",
-          "url": "https://raw.githubusercontent.com/LoveBeforT/war3-chinese-voice/master/sound/buildings/orc/peonjobdone.wav",
+          "translation": "Work complete!",
+          "event": "complete",
+          "tier": "work",
+          "url": "https://raw.githubusercontent.com/LoveBeforT/war3-chinese-voice/b70d3b49577a099e3b5c41318ee3043b89811274/sound/buildings/orc/peonjobdone.wav",
           "sha256": "f2742be27ece2cc386c790f76ba1dc9be2c219e7eb05ff9e7035c9d3ba1691d6"
         },
         "peasant": {
           "file": "peasant.wav",
           "label": "人族农民",
           "quote": "建好了！",
-          "url": "https://raw.githubusercontent.com/LoveBeforT/war3-chinese-voice/master/sound/buildings/human/peasantbuildingcomplete1.wav",
+          "translation": "Job's done!",
+          "event": "complete",
+          "tier": "work",
+          "url": "https://raw.githubusercontent.com/LoveBeforT/war3-chinese-voice/b70d3b49577a099e3b5c41318ee3043b89811274/sound/buildings/human/peasantbuildingcomplete1.wav",
           "sha256": "4b08a82e615e934a8dd2c07dd563a6ac8cb973e7c062266d1be72cb81435fb9d"
         },
         "acolyte": {
           "file": "acolyte.wav",
           "label": "亡灵侍僧",
           "quote": "召唤完毕。",
-          "url": "https://raw.githubusercontent.com/LoveBeforT/war3-chinese-voice/master/sound/buildings/undead/acolytebuildingcomplete1.wav",
+          "translation": "Summoning is complete.",
+          "event": "complete",
+          "tier": "work",
+          "url": "https://raw.githubusercontent.com/LoveBeforT/war3-chinese-voice/b70d3b49577a099e3b5c41318ee3043b89811274/sound/buildings/undead/acolytebuildingcomplete1.wav",
           "sha256": "3ae13309c3a3740f319b86ad55fa3c45f3b97e511d46c84e058f9f02fdf2b7c4"
         }
       }
@@ -213,27 +288,37 @@
     "de": {
       "name": "German",
       "nativeName": "Deutsch",
+      "flag": "🇩🇪",
       "defaultFaction": "undead",
       "voices": {
         "undead": {
           "file": "undead.wav",
           "label": "Totenbeschwörer",
           "quote": "Forschung abgeschlossen.",
-          "url": "https://raw.githubusercontent.com/PeonPing/og-packs/main/acolyte_de/sounds/NecromancerResearchComplete1.wav",
+          "translation": "Research complete.",
+          "event": "complete",
+          "tier": "research",
+          "url": "https://raw.githubusercontent.com/PeonPing/og-packs/5d1245fe0188c8da775ca8875c32ee7bf8d92c57/acolyte_de/sounds/NecromancerResearchComplete1.wav",
           "sha256": "458860c3332b74d12a39d25c8afdf0bc610546206531d5126b6157e81f32563a"
         },
         "acolyte": {
           "file": "acolyte.wav",
           "label": "Akolyth",
           "quote": "Die Beschwörung ist abgeschlossen.",
-          "url": "https://raw.githubusercontent.com/PeonPing/og-packs/main/acolyte_de/sounds/AcolyteBuildingComplete1.wav",
+          "translation": "Summoning is complete.",
+          "event": "complete",
+          "tier": "work",
+          "url": "https://raw.githubusercontent.com/PeonPing/og-packs/5d1245fe0188c8da775ca8875c32ee7bf8d92c57/acolyte_de/sounds/AcolyteBuildingComplete1.wav",
           "sha256": "315f75dd4bbd10e0da8283b8ca390290f73aafcf9b037cbcbb7e0a8bc50f9aff"
         },
         "orc": {
           "file": "orc.wav",
           "label": "Orc-Peon",
           "quote": "Bereit zur Arbeit.",
-          "url": "https://raw.githubusercontent.com/PeonPing/og-packs/main/peon_de/sounds/PeonReady1.wav",
+          "translation": "Ready to work.",
+          "event": "ready",
+          "tier": "ready",
+          "url": "https://raw.githubusercontent.com/PeonPing/og-packs/5d1245fe0188c8da775ca8875c32ee7bf8d92c57/peon_de/sounds/PeonReady1.wav",
           "sha256": "ccf52ac66196474f39accbea605553739db0f49f33a22c06c064429dbf9d7c3b"
         }
       }
@@ -241,20 +326,27 @@
     "fr": {
       "name": "French",
       "nativeName": "Français",
+      "flag": "🇫🇷",
       "defaultFaction": "human",
       "voices": {
         "human": {
           "file": "human.wav",
           "label": "Paysan",
           "quote": "Travail terminé.",
-          "url": "https://raw.githubusercontent.com/PeonPing/og-packs/main/peasant_fr/sounds/PeasantJobDone.wav",
+          "translation": "Work complete.",
+          "event": "complete",
+          "tier": "work",
+          "url": "https://raw.githubusercontent.com/PeonPing/og-packs/5d1245fe0188c8da775ca8875c32ee7bf8d92c57/peasant_fr/sounds/PeasantJobDone.wav",
           "sha256": "b421d9e75d5587bbb8385579caf341ebd4c0272416db79631f058f20835d9d0b"
         },
         "orc": {
           "file": "orc.wav",
           "label": "Péon Orc",
           "quote": "Travail terminé !",
-          "url": "https://raw.githubusercontent.com/PeonPing/og-packs/main/peon_fr/sounds/PeonJobDone.wav",
+          "translation": "Work complete!",
+          "event": "complete",
+          "tier": "work",
+          "url": "https://raw.githubusercontent.com/PeonPing/og-packs/5d1245fe0188c8da775ca8875c32ee7bf8d92c57/peon_fr/sounds/PeonJobDone.wav",
           "sha256": "f990330302929bf871378c1d6cf85058611aab93ea0f88c357bffd03a909a493"
         }
       }
@@ -262,41 +354,73 @@
     "cs": {
       "name": "Czech",
       "nativeName": "Čeština",
+      "flag": "🇨🇿",
       "defaultFaction": "human",
       "voices": {
         "human": {
           "file": "human.wav",
           "label": "Rolník",
           "quote": "Jsem hotov!",
-          "url": "https://raw.githubusercontent.com/gizmax/claude-code-wc3-sounds/main/sounds/PeasantBuildingComplete1.wav",
+          "translation": "Job's done!",
+          "event": "complete",
+          "tier": "work",
+          "url": "https://raw.githubusercontent.com/gizmax/claude-code-wc3-sounds/cea929d5d7440e4f5ef4af0ec6283e83457fcfe9/sounds/PeasantBuildingComplete1.wav",
           "sha256": "24833ea7ec52857789954d7f17775747c042cb3b49320a2fcfde8c2a00ba1b91"
         },
         "orc": {
           "file": "orc.wav",
           "label": "Orčí peón",
           "quote": "Můžu se do toho pustit.",
-          "url": "https://raw.githubusercontent.com/PeonPing/og-packs/main/peon_cz/sounds/PeonReady1.wav",
+          "translation": "I can get right on it.",
+          "event": "ready",
+          "tier": "ready",
+          "url": "https://raw.githubusercontent.com/PeonPing/og-packs/5d1245fe0188c8da775ca8875c32ee7bf8d92c57/peon_cz/sounds/PeonReady1.wav",
           "sha256": "8cf10c94a9d55a4e082809925326b53464239f361fcc36ef9aad0e14d0c64559"
+        }
+      }
+    },
+    "pt-br": {
+      "name": "Portuguese (BR)",
+      "nativeName": "Português (BR)",
+      "flag": "🇧🇷",
+      "defaultFaction": "human",
+      "voices": {
+        "human": {
+          "file": "human.mp3",
+          "label": "Camponês",
+          "quote": "Tarefa cumprida!",
+          "translation": "Job's done!",
+          "event": "complete",
+          "tier": "work",
+          "url": "https://raw.githubusercontent.com/lucaspwo/open-peon-war3PT_BR/f728e6e92707a0ce2671673a9811d50708fedd26/sounds/PeasantBuildingComplete1.mp3",
+          "sha256": "627a6d9bbee09bfa7806f7b0d6ca88e263ac7b6187ec664083c8b63228d1f698"
         }
       }
     },
     "ko": {
       "name": "Korean",
       "nativeName": "한국어",
+      "flag": "🇰🇷",
       "defaultFaction": "human",
       "voices": {
         "human": {
           "file": "human.wav",
           "label": "휴먼 일꾼",
           "quote": "작업 준비 끝.",
-          "url": "https://raw.githubusercontent.com/hekkim/openpeon-wc3-peasant-kr/main/sounds/PeasantReady1_KR.wav",
+          "translation": "Ready for work.",
+          "event": "ready",
+          "tier": "ready",
+          "url": "https://raw.githubusercontent.com/hekkim/openpeon-wc3-peasant-kr/22b253cdd700f0a20beba2a730b2bb691e5e4b42/sounds/PeasantReady1_KR.wav",
           "sha256": "3deab0a06a26bf8b56c19a7a34e64a8fc93825faa8e5f4a3d449276cb1e6c67f"
         },
         "orc": {
           "file": "orc.wav",
           "label": "오크 일꾼",
           "quote": "준비 완료!",
-          "url": "https://raw.githubusercontent.com/hekkim/openpeon-wc3-peon-kr/main/sounds/PeonReady1_KR.wav",
+          "translation": "Ready!",
+          "event": "ready",
+          "tier": "ready",
+          "url": "https://raw.githubusercontent.com/hekkim/openpeon-wc3-peon-kr/569da12269cf59a755caff8a0d9c537873f29565/sounds/PeonReady1_KR.wav",
           "sha256": "e9cee77ecc6b726b466914b135d8f8aa9ff5f67379299f82aae9144676992b2a"
         }
       }
@@ -304,48 +428,45 @@
     "es": {
       "name": "Spanish",
       "nativeName": "Español",
+      "flag": "🇪🇸",
       "defaultFaction": "orc",
       "voices": {
         "orc": {
           "file": "orc.wav",
           "label": "Peón Orco",
           "quote": "¡Listo para la acción!",
-          "url": "https://raw.githubusercontent.com/PeonPing/og-packs/main/peon_es/sounds/PeonReady1.wav",
+          "translation": "Ready for action!",
+          "event": "ready",
+          "tier": "ready",
+          "url": "https://raw.githubusercontent.com/PeonPing/og-packs/5d1245fe0188c8da775ca8875c32ee7bf8d92c57/peon_es/sounds/PeonReady1.wav",
           "sha256": "818b98f61d309894ae88294e1fb126feb220bc378fdd19a13c0b02fdcc7aa943"
         },
         "human": {
           "file": "human.wav",
           "label": "Campesino",
           "quote": "¡A trabajar!",
-          "url": "https://raw.githubusercontent.com/PeonPing/og-packs/main/peasant_es/sounds/PeasantReady1.wav",
+          "translation": "Off to work!",
+          "event": "ready",
+          "tier": "ready",
+          "url": "https://raw.githubusercontent.com/PeonPing/og-packs/5d1245fe0188c8da775ca8875c32ee7bf8d92c57/peasant_es/sounds/PeasantReady1.wav",
           "sha256": "2e2fabb41b8e489b682707ea5d272ee8b6113f10c29cfc443159deb88c394f42"
-        }
-      }
-    },
-    "pt-br": {
-      "name": "Portuguese (BR)",
-      "nativeName": "Português (BR)",
-      "defaultFaction": "human",
-      "voices": {
-        "human": {
-          "file": "human.mp3",
-          "label": "Camponês",
-          "quote": "Tarefa cumprida!",
-          "url": "https://raw.githubusercontent.com/lucaspwo/open-peon-war3PT_BR/master/sounds/PeasantBuildingComplete1.mp3",
-          "sha256": "627a6d9bbee09bfa7806f7b0d6ca88e263ac7b6187ec664083c8b63228d1f698"
         }
       }
     },
     "pl": {
       "name": "Polish",
       "nativeName": "Polski",
+      "flag": "🇵🇱",
       "defaultFaction": "orc",
       "voices": {
         "orc": {
           "file": "orc.wav",
           "label": "Ork Peon",
           "quote": "Ja to zrobię!",
-          "url": "https://raw.githubusercontent.com/PeonPing/og-packs/main/peon_pl/sounds/PeonYes3.wav",
+          "translation": "I'll do it!",
+          "event": "ready",
+          "tier": "ready",
+          "url": "https://raw.githubusercontent.com/PeonPing/og-packs/5d1245fe0188c8da775ca8875c32ee7bf8d92c57/peon_pl/sounds/PeonYes3.wav",
           "sha256": "78341e6525d76879f70b60e44d4847096cad452072c0fcb5a8a6b97e97f207c7"
         }
       }

@@ -1,0 +1,20 @@
+name: Audio Link & SHA-256 Health Check
+
+on:
+  schedule:
+    - cron: "0 6 * * 1" # Every Monday at 06:00 UTC
+  workflow_dispatch:
+
+jobs:
+  check-audio-urls:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Download and strictly verify all 37 catalog audio clips
+        run: python3 scripts/fetch.py --dest "${RUNNER_TEMP}/sounds" --all --strict

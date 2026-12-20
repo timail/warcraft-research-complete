@@ -1,130 +1,142 @@
 <p align="center">
-  <img src="assets/logo.svg" alt="Warcraft Research Complete" width="96" height="96" />
+  <img src="assets/logo.svg" alt="Warcraft Research Complete" width="88" height="88" />
 </p>
 
 <h1 align="center">Warcraft Research Complete</h1>
 
 <p align="center">
-  Native <strong>Google Antigravity</strong> plugin for <strong>T3 Code</strong>, <strong>Antigravity CLI</strong>, and <strong>Antigravity App</strong> that plays authentic <strong>Warcraft III</strong> completion voice lines (<em>"Research complete"</em> / <em>"Job's done"</em>) across <strong>10 languages</strong> — including <strong>Babylon Mode</strong> for a different random language on every turn.
+  <strong>Babylon Mode by default</strong> for <strong>T3 Code</strong> &amp; <strong>Google Antigravity</strong>.<br/>
+  Every time your coding agent finishes a turn, an authentic <strong>Warcraft III</strong> voice announces completion in a <strong>different random language</strong> — never repeating twice in a row.
+</p>
+
+<p align="center">
+  <a href="https://timail.github.io/warcraft-research-complete/"><strong>🎲 Try the Interactive Babylon Soundboard (hear it in 2 seconds!)</strong></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/timail/warcraft-research-complete/actions/workflows/ci.yml"><img src="https://github.com/timail/warcraft-research-complete/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <a href="https://github.com/timail/warcraft-research-complete/actions/workflows/link-check.yml"><img src="https://github.com/timail/warcraft-research-complete/actions/workflows/link-check.yml/badge.svg" alt="Audio Links" /></a>
+  <a href="https://github.com/timail/warcraft-research-complete/releases/latest"><img src="https://img.shields.io/github/v/release/timail/warcraft-research-complete?color=f5b942" alt="Latest Release" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT License" /></a>
 </p>
 
 <p align="center">
   <strong>English</strong> ·
   <a href="docs/README.ru.md">Русский</a> ·
-  <a href="docs/README.zh-cn.md">简体中文</a> ·
-  <a href="docs/README.de.md">Deutsch</a> ·
-  <a href="docs/README.fr.md">Français</a> ·
-  <a href="docs/README.es.md">Español</a> ·
-  <a href="docs/README.pt-br.md">Português (BR)</a> ·
-  <a href="docs/README.cs.md">Čeština</a> ·
-  <a href="docs/README.pl.md">Polski</a> ·
-  <a href="docs/README.ko.md">한국어</a>
+  <a href="docs/README.zh-cn.md">简体中文</a>
 </p>
 
 ---
 
-## Highlights
+## Quick Install (30 seconds — Babylon Mode out of the box)
 
-- **Babylon Mode (`babylon` / `вавилон`)**: Picks a **uniformly random language** on every completed turn (so 8-voice languages never drown out 1-voice languages) and **never repeats the same language twice in a row**. Optionally filter to a custom language subset (`babylon en,ru,zh-cn,de,fr`).
-- **100% Authentic Official Warcraft III Audio**: All **37 voice clips across 10 languages** are genuine Blizzard Warcraft III / Reforged localized voice lines (zero TTS, zero English fallbacks masquerading as another language).
-- **Zero Background Daemons**: Uses Antigravity's native `Stop` lifecycle hook (~45 ms, fully detached audio playback via `afplay` on macOS, `pw-play`/`paplay`/`ffplay`/`mpg123`/`aplay` on Linux, PowerShell on Windows) — no `fswatch` or Python `watchdog` daemon required.
-- **Built for T3 Code**:
-  - Works around T3 Code's hardcoded `app.asar` notification chime ([`pingdotgg/t3code#376`](https://github.com/pingdotgg/t3code/issues/376)) without modifying the signed app bundle.
-  - Installs under `<profile>/config/plugins/` (instead of `config/hooks.json`), preserving T3 Code's built-in Antigravity text generation (thread titles, commit messages) and automatically skipping internal `t3-antigravity-text-*` helper runs.
-  - Skips subagents via `rootConversationId`, skips `USER_CANCELED` / non-idle stops, and prevents overlapping audio across parallel threads via a configurable cooldown.
-- **Clean MIT Repo**: Blizzard audio binaries are never committed; `./scripts/fetch-sounds.sh` downloads only the pack(s) you want with strict SHA-256 verification.
-
-## Supported Languages & Voices (10 languages, 37 verified clips)
-
-| Code | Language | Voices (`--faction`) | Authentic Quotes |
-| :--- | :--- | :--- | :--- |
-| `en` | English | `human`, `orc`, `undead`, `nightelf`, `naga`, `peon`, `peasant`, `acolyte`, `random` | *"Research complete."* · *"Research finished."* · *"Work complete."* · *"Job's done!"* · *"Summoning is complete."* |
-| `ru` | Русский | `human`, `orc`, `undead`, `nightelf`, `naga`, `peon`, `peasant`, `acolyte`, `random` | *«Исследование завершено.»* · *«Дело сделано!»* · *«Готово!»* · *«Постройка завершена.»* |
-| `zh-cn` | 简体中文 | `human`, `orc`, `undead`, `nightelf`, `naga`, `peon`, `peasant`, `acolyte`, `random` | *「研究完成。」* · *「研究完毕。」* · *「搞定了！」* · *「建好了！」* · *「召唤完毕。」* |
-| `de` | Deutsch | `undead`, `acolyte`, `orc`, `random` | *"Forschung abgeschlossen."* · *"Die Beschwörung ist abgeschlossen."* · *"Bereit zur Arbeit."* |
-| `fr` | Français | `human`, `orc`, `random` | *"Travail terminé."* · *"Travail terminé !"* |
-| `cs` | Čeština | `human`, `orc`, `random` | *"Jsem hotov!"* · *"Můžu se do toho pustit."* |
-| `ko` | 한국어 | `human`, `orc`, `random` | *"작업 준비 끝."* · *"준비 완료!"* |
-| `es` | Español | `orc`, `human`, `random` | *"¡Listo para la acción!"* · *"¡A trabajar!"* |
-| `pt-br` | Português (BR) | `human` | *"Tarefa cumprida!"* |
-| `pl` | Polski | `orc` | *"Ja to zrobię!"* |
-| **`babylon`** | **Babylon Mode** | Any / `random` | **Different random language on every turn — never repeats twice in a row!** |
-
-## Quick Install (T3 Code)
+> **Compatibility:** Works with **Google Antigravity** inside **T3 Code**, **Antigravity CLI**, and **Antigravity App** on **macOS & Linux** (WSL fallback included; native Windows installer planned). *Using Claude Code or Codex in T3 Code? This plugin currently hooks Antigravity's native `Stop` event only.*
 
 ```bash
 git clone https://github.com/timail/warcraft-research-complete.git
 cd warcraft-research-complete
 
-# Option A: Enable Babylon Mode (downloads all 10 languages & mutes T3's default chime)
-./scripts/install-t3.sh --babylon --mute-t3
-
-# Option B: Single language (auto-detects your OS locale, or pass --lang en / ru / zh-cn / de / ...)
-./scripts/install-t3.sh --lang en --mute-t3
+# Downloads all 7 authentic completion languages (30 SHA-256 verified clips),
+# installs into T3 Code's Antigravity profile in Babylon Mode, and mutes T3's default chime:
+./scripts/install-t3.sh --mute-t3
 ```
 
-Start a new thread in T3 Code (or reload T3 Code) and enjoy!
-
-### More Install Options
+Open a new thread in T3 Code and let your agent finish a turn — **Tower of Babel unlocked.**
+Once installed, you can manage everything from anywhere via `warcraft-sound` (or delete the cloned folder):
 
 ```bash
-# Pick language & voice explicitly
-./scripts/install-t3.sh --lang ru --faction undead --mute-t3
-./scripts/install-t3.sh --lang zh-cn --faction human --mute-t3
+warcraft-sound test                  # Spin Babylon Mode right now
+warcraft-sound list                  # Browse all languages, quotes & translations
+warcraft-sound volume 0.5            # Adjust volume (0.0 – 1.0)
+warcraft-sound mute                  # Silence alerts (warcraft-sound enable to resume)
+```
 
-# Install for BOTH T3 Code and standalone Antigravity CLI/App
-./scripts/install-t3.sh --babylon --t3 --agy --mute-t3
+---
 
-# Install for a single project workspace only (.agents/plugins/)
-./scripts/install-t3.sh --workspace /path/to/your/project --babylon
+## Lowkey Option: Pick Specific Languages (or Just One)
 
-# Install directly via Antigravity CLI (standalone Antigravity CLI / App)
+Love Babylon chaos, or prefer only a couple languages — or a single classic dub? Switching takes one command (both at install time and anytime later):
+
+```bash
+# Limit Babylon Mode to your favorite subset:
+warcraft-sound langs en,ru,zh-cn
+./scripts/install-t3.sh --langs en,ru,zh-cn --mute-t3
+
+# Special case — lock to a single language (and optionally a specific faction):
+warcraft-sound langs ru
+warcraft-sound faction undead
+./scripts/install-t3.sh --lang en --faction human --mute-t3
+
+# Back to full Babylon Mode anytime:
+warcraft-sound babylon
+```
+
+You can also ask your agent directly in chat via the bundled `/warcraft-sound` skill (e.g. *"test warcraft sound"*, *"set warcraft volume to 0.5"*, *"switch warcraft languages to en,ru,zh-cn"*).
+
+---
+
+## Authentic Completion Pool (7 Languages, 30 Verified Clips)
+
+Every clip in default Babylon Mode is a **genuine, verified Blizzard Warcraft III / Reforged completion voice line** (zero TTS, zero "ready to work" fillers on completion), sampled **uniformly by language** so 8-voice languages never drown out 1-voice languages:
+
+| Flag | Code | Language | Authentic Completion Voices | Verified Quotes |
+| :---: | :--- | :--- | :--- | :--- |
+| 🇬🇧 | `en` | English | `human`, `orc`, `undead`, `nightelf`, `naga`, `peon`, `peasant`, `acolyte` | *"Research complete."* · *"Research finished."* · *"Work complete."* · *"Job's done!"* · *"Summoning is complete."* |
+| 🇷🇺 | `ru` | Русский | `human`, `orc`, `undead`, `nightelf`, `naga`, `peon`, `peasant`, `acolyte` | *«Исследование завершено.»* · *«Дело сделано!»* · *«Готово!»* · *«Постройка завершена.»* |
+| 🇨🇳 | `zh-cn` | 简体中文 *(Reforged WAV)* | `human`, `orc`, `undead`, `nightelf`, `naga`, `peon`, `peasant`, `acolyte` | *「研究完成。」* · *「研究完毕。」* · *「搞定了！」* · *「建好了！」* · *「召唤完毕。」* |
+| 🇩🇪 | `de` | Deutsch | `undead`, `acolyte` | *"Forschung abgeschlossen."* · *"Die Beschwörung ist abgeschlossen."* |
+| 🇫🇷 | `fr` | Français | `human`, `orc` | *"Travail terminé."* · *"Travail terminé !"* |
+| 🇨🇿 | `cs` | Čeština | `human` | *"Jsem hotov!"* |
+| 🇧🇷 | `pt-br` | Português (BR) | `human` | *"Tarefa cumprida!"* |
+
+> **Bonus unit-ready clips** (`ko`, `es`, `pl`, `de/orc`, `cs/orc` — 7 clips) are tagged `"event": "ready"` and excluded from default Babylon completions so your agent never yells *"Off to work!"* right when it finishes. Opt in anytime with `warcraft-sound include-ready on` or `warcraft-sound lang ko`.
+
+### Wanted: Authentic Warcraft III Completion Dubs (PRs Welcome!)
+
+Help expand Babylon Mode with **100% authentic** Blizzard WC3 *Research complete* / *Work complete* / *Job's done* clips (`.wav` or `.mp3`, verified SHA-256, no AI TTS):
+
+- **🇪🇸 Spanish (`es`)** — *«¡Investigación completada!» / «¡Trabajo terminado!»*
+- **🇵🇱 Polish (`pl`)** — *«Badania zakończone.» / «Praca zakończona.»*
+- **🇰🇷 Korean (`ko`)** — *«업그레이드 완료.» / «일 끝!»*
+- **🇮🇹 Italian (`it`)** — *«Ricerca completata.» / «Lavoro completato.»*
+- **🇹🇼 Traditional Chinese (`zh-tw`)** — *«研究完成。»*
+- **🇫🇷 / 🇨🇿 / 🇧🇷** — *Research complete* faction announcers (`Knight` / `Grunt` / `Necromancer` / `Sentinel`)
+
+👉 [Submit an authentic dub via Issue Form](https://github.com/timail/warcraft-research-complete/issues/new?template=new-voice.yml) or open a PR to [`scripts/catalog.json`](scripts/catalog.json).
+
+---
+
+<details>
+<summary><strong>How it works under the hood (T3 Code &amp; Antigravity architecture)</strong></summary>
+
+- **Why not edit T3 Code's `app.asar`?** T3 Code hardcodes its two notification MP3s inside a signed, notarized `ElectronAsarIntegrity` bundle (see [`pingdotgg/t3code` Discussion #29374](https://github.com/pingdotgg/t3code/discussions/29374) & [#6686](https://github.com/pingdotgg/t3code/discussions/6686)).
+- **Why not a background file watcher?** Legacy adapters poll conversation files with `fswatch` / Python `watchdog` daemons and don't see T3 Code's isolated Antigravity profile ([`t3code#28116`](https://github.com/pingdotgg/t3code/issues/28116)). This plugin uses Antigravity's **native `Stop` lifecycle hook**: **~45 ms**, zero background daemon, zero `.bashrc` edits.
+- **No Bluetooth 30-second audio leak:** Unlike Electron's Web Audio `AudioContext` ([`t3code#54495`](https://github.com/pingdotgg/t3code/issues/54495)), detached `afplay` releases macOS Core Audio immediately when the 1–2s clip ends.
+- **T3 Code safe:** Installs under `<profile>/config/plugins/` (NOT `config/hooks.json`), so T3 Code's built-in Antigravity text generation (thread titles, commit messages) stays enabled while internal `t3-antigravity-text-*` helper runs and subagents (`rootConversationId`) are skipped automatically.
+- **Zero Blizzard binaries in Git:** Audio files are fetched locally on demand from immutable commit-SHA-pinned URLs with strict SHA-256 verification and partial-failure resilience.
+- **Note on `--mute-t3`:** If T3 Code Desktop is running while you run `--mute-t3`, restart T3 Code (or toggle **Settings → General → Thread notifications → Off**), since Electron caches `client-settings.json` in memory. If you also use Claude Code or Codex in T3 Code, note that muting T3's global chime silences them too.
+
+</details>
+
+<details>
+<summary><strong>Other install modes &amp; uninstall</strong></summary>
+
+```bash
+# Install for BOTH T3 Code and standalone Antigravity CLI/App:
+./scripts/install-t3.sh --t3 --agy --mute-t3
+
+# Install for a single project workspace only (.agents/plugins/):
+./scripts/install-t3.sh --workspace /path/to/project
+
+# Standalone Antigravity CLI/App via GitHub URL (run fetch-sounds.sh once after to pre-warm cache):
 agy plugin install https://github.com/timail/warcraft-research-complete
+
+# Uninstall (and optionally restore T3 Code's original notificationMode):
+./scripts/install-t3.sh --uninstall --restore-t3
 ```
 
-## Configuration & Babylon Mode
-
-Settings live in `~/.config/warcraft-research-complete/config.json`. Manage them from your terminal or directly in chat via the bundled `/warcraft-sound` skill:
-
-```bash
-# Enable Babylon Mode across all 10 languages (or a custom subset)
-./scripts/configure.sh babylon
-./scripts/configure.sh babylon en,ru,zh-cn,de,fr
-
-# Test Babylon Mode (run several times — guarantees a different language each time!)
-./scripts/configure.sh test babylon
-
-# List all 10 languages, 37 voices, quotes, and download status
-./scripts/configure.sh list
-
-# Switch to a single language (auto-downloads & SHA-256 verifies the pack)
-./scripts/configure.sh lang zh-cn
-./scripts/configure.sh faction undead
-
-# Adjust volume (0.0 – 1.0) or cooldown (seconds)
-./scripts/configure.sh volume 0.5
-./scripts/configure.sh cooldown 2.0
-
-# Use any custom local .wav / .mp3 / .aiff sound file
-./scripts/configure.sh custom-sound ~/Music/my-alert.mp3
-
-# Mute / unmute
-./scripts/configure.sh disable
-./scripts/configure.sh enable
-```
-
-## Uninstall
-
-```bash
-./scripts/install-t3.sh --uninstall
-```
-
-If you used `--mute-t3`, re-enable T3 Code's built-in sound in **Settings → General → Thread notifications** (a backup is kept at `~/.t3/userdata/client-settings.json.bak`).
-
-## Contributing More Authentic Languages
-
-Have genuine Warcraft III voice rips in **Italian (`it`)**, **Traditional Chinese (`zh-tw`)**, or missing *Research complete* factions in `fr` / `es` / `de` / `pl` / `ko` / `cs` / `pt-br`? Open a PR adding verified `.wav` / `.mp3` entries and SHA-256 checksums to [`scripts/catalog.json`](scripts/catalog.json)!
+</details>
 
 ## License & Audio Attribution
 
-Plugin source code is licensed under **MIT**. Warcraft III audio files are **not committed to this repository**; `./scripts/fetch-sounds.sh` fetches them locally on demand with SHA-256 verification from open community archives ([`PeonPing/og-packs`](https://github.com/PeonPing/og-packs), [`ZephyrVentum/Warcraft3-Soundboard`](https://github.com/ZephyrVentum/Warcraft3-Soundboard), [`CorrieJ98/HereBeGoblins`](https://github.com/CorrieJ98/HereBeGoblins), [`LoveBeforT/war3-chinese-voice`](https://github.com/LoveBeforT/war3-chinese-voice), [`gizmax/claude-code-wc3-sounds`](https://github.com/gizmax/claude-code-wc3-sounds), [`lucaspwo/open-peon-war3PT_BR`](https://github.com/lucaspwo/open-peon-war3PT_BR), [`hekkim/openpeon-wc3-peon-kr`](https://github.com/hekkim/openpeon-wc3-peon-kr), [`hekkim/openpeon-wc3-peasant-kr`](https://github.com/hekkim/openpeon-wc3-peasant-kr)). Warcraft III audio assets are © Blizzard Entertainment.
+Plugin source code is licensed under **MIT** ([`LICENSE`](LICENSE)). Warcraft III audio files are **not committed to this repository**; [`scripts/fetch.py`](scripts/fetch.py) downloads them locally on demand from commit-pinned open community archives ([`PeonPing/og-packs`](https://github.com/PeonPing/og-packs), [`ZephyrVentum/Warcraft3-Soundboard`](https://github.com/ZephyrVentum/Warcraft3-Soundboard), [`CorrieJ98/HereBeGoblins`](https://github.com/CorrieJ98/HereBeGoblins), [`LoveBeforT/war3-chinese-voice`](https://github.com/LoveBeforT/war3-chinese-voice), [`gizmax/claude-code-wc3-sounds`](https://github.com/gizmax/claude-code-wc3-sounds), [`lucaspwo/open-peon-war3PT_BR`](https://github.com/lucaspwo/open-peon-war3PT_BR), [`hekkim/openpeon-wc3-peon-kr`](https://github.com/hekkim/openpeon-wc3-peon-kr), [`hekkim/openpeon-wc3-peasant-kr`](https://github.com/hekkim/openpeon-wc3-peasant-kr)) with SHA-256 verification. Warcraft III audio assets are © Blizzard Entertainment.
