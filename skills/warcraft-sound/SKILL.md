@@ -2,22 +2,27 @@
 name: warcraft-sound
 description: >-
   Configure Babylon Mode (default random Warcraft III language every turn), pick
-  specific languages or a single language, adjust volume, mute/unmute, or test
-  authentic Warcraft III completion alerts. Use when the user asks to test, mute,
-  switch languages/voices, or configure Warcraft sounds.
+  specific languages or a single language, sync newly installed providers, run
+  diagnostics, adjust volume, mute/unmute, or test authentic Warcraft III
+  completion alerts across T3 Code, OpenCode, Claude Code, Codex, Antigravity &
+  any CLI. Use when the user asks to test, mute, switch languages/voices, sync
+  providers, diagnose hooks, or configure Warcraft sounds.
 ---
 
 # Warcraft Research Complete — Babylon Mode Controls
 
-Controls the native Antigravity `Stop` hook that plays authentic Warcraft III completion voice lines in **Babylon Mode** by default (a different random language on every turn, never repeating twice in a row).
+Controls the zero-daemon native hooks (Antigravity `Stop`, Claude Code `Stop`, Codex `hooks.json` `Stop`, OpenCode v1/v2 plugin, and universal `warcraft-sound play`) that play authentic Warcraft III completion voice lines in **Babylon Mode** by default (a different random language on every turn, never repeating twice in a row).
 
 ## How to Run the Config Helper
 
 Prefer `warcraft-sound` if installed on `$PATH`; otherwise resolve `scripts/configure.sh` relative to this `SKILL.md` file's parent plugin directory (`<plugin_root>/scripts/configure.sh` — do **not** run relative `../../scripts/configure.sh` from a workspace directory).
 
 ```bash
-# Test Babylon Mode right now
+# Test Babylon Mode right now (ignores cooldown)
 warcraft-sound test
+
+# Universal one-shot trigger (respects enabled & cooldown; for Pi, Cursor, scripts)
+warcraft-sound play
 
 # Enable full Babylon Mode (all 7 authentic completion languages: en, ru, zh-cn, de, fr, cs, pt-br)
 warcraft-sound babylon
@@ -28,6 +33,13 @@ warcraft-sound langs ru
 
 # List all languages, voices, quotes, translations, and download status
 warcraft-sound list
+
+# Sync newly installed providers / T3 Code profiles (no git re-clone needed)
+warcraft-sound sync
+
+# Diagnose Python, audio player, clips, hooked providers, Codex config.toml & T3 coverage
+warcraft-sound doctor
+warcraft-sound doctor --fix
 
 # Switch voice / faction (or random)
 warcraft-sound faction undead
@@ -40,4 +52,7 @@ warcraft-sound enable
 
 # Use any custom local .wav / .mp3 / .aiff file
 warcraft-sound custom-sound /path/to/sound.mp3
+
+# Clean uninstall (and optionally restore T3 Code's original notificationMode)
+warcraft-sound uninstall --restore-t3
 ```

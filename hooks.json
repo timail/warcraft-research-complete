@@ -3,7 +3,7 @@
     "Stop": [
       {
         "type": "command",
-        "command": "python3 ./scripts/play-sound.py",
+        "command": "python3 ./scripts/play-sound.py --source antigravity",
         "timeout": 5
       }
     ]

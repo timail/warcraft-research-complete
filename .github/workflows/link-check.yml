@@ -5,6 +5,9 @@ on:
     - cron: "0 6 * * 1" # Every Monday at 06:00 UTC
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   check-audio-urls:
     runs-on: ubuntu-latest

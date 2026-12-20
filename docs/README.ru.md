@@ -5,12 +5,20 @@
 <h1 align="center">Warcraft Research Complete</h1>
 
 <p align="center">
-  <strong>Режим «Вавилон» по умолчанию</strong> для <strong>T3 Code</strong> и <strong>Google Antigravity</strong>.<br/>
+  <strong>«Исследование завершено» из Warcraft III в режиме «Вавилон»</strong> — нативные zero-daemon хуки для
+  <strong>T3 Code</strong>, <strong>OpenCode</strong> (open-модели), <strong>Claude Code</strong>, <strong>Codex</strong>, <strong>Antigravity</strong> и любого CLI.<br/>
   Каждый раз, когда агент заканчивает ответ, аутентичный голос из <strong>Warcraft III</strong> объявляет завершение на <strong>новом случайном языке</strong> — без повторов подряд.
 </p>
 
 <p align="center">
-  <a href="https://timail.github.io/warcraft-research-complete/"><strong>🎲 Потыкать интерактивный Babylon Soundboard прямо в браузере</strong></a>
+  <a href="https://timail.github.io/warcraft-research-complete/"><strong>🎲 Потыкать интерактивный Babylon Soundboard прямо в браузере (2 секунды!)</strong></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/timail/warcraft-research-complete/actions/workflows/ci.yml"><img src="https://github.com/timail/warcraft-research-complete/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <a href="https://github.com/timail/warcraft-research-complete/actions/workflows/link-check.yml"><img src="https://github.com/timail/warcraft-research-complete/actions/workflows/link-check.yml/badge.svg" alt="Audio Links" /></a>
+  <a href="https://github.com/timail/warcraft-research-complete/releases/latest"><img src="https://img.shields.io/github/v/release/timail/warcraft-research-complete?color=f5b942" alt="Latest Release" /></a>
+  <a href="../LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT License" /></a>
 </p>
 
 <p align="center">
@@ -23,27 +31,42 @@
 
 ## Быстрая установка (30 секунд — «Вавилон» сразу из коробки)
 
-> **Совместимость:** работает с провайдером **Google Antigravity** внутри **T3 Code**, а также в **Antigravity CLI** и **Antigravity App** на **macOS и Linux** (есть fallback для WSL; нативный установщик под Windows в планах). *Если в T3 Code используешь Claude Code или Codex — плагин пока вешается только на хук `Stop` Antigravity.*
-
 ```bash
 git clone https://github.com/timail/warcraft-research-complete.git
 cd warcraft-research-complete
 
-# Скачает 7 честных языков завершения (30 клипов с проверкой SHA-256),
-# поставит плагин в профиль T3 Code в режиме «Вавилон» и выключит стандартный звук T3:
-./scripts/install-t3.sh --mute-t3
+# Автоматически найдёт и подключит T3 Code, OpenCode, Claude Code, Codex и Antigravity,
+# скачает 7 честных языков завершения (30 клипов с проверкой SHA-256)
+# и поставит независимую CLI-команду `warcraft-sound` (~/.local/bin/warcraft-sound):
+./scripts/install.sh
+
+# Опционально: безопасно заглушить стандартный «дзынь» T3 (сработает, только если покрыты все включённые провайдеры T3):
+./scripts/install.sh --mute-t3
 ```
 
-Открой новый тред в T3 Code — готово! После установки управлять можно из любой папки командой `warcraft-sound` (склонированную репу можно даже удалить):
+Открой новую сессию или тред — готово! После установки управлять можно из любой папки через `warcraft-sound` (убедись, что `~/.local/bin` есть в `PATH`; склонированную папку можно удалить):
 
 ```bash
-warcraft-sound test                  # Крутануть «Вавилон» прямо сейчас
+warcraft-sound test                  # Крутануть «Вавилон» прямо сейчас (игнорирует cooldown)
+warcraft-sound play                  # Универсальный триггер (для Pi, Cursor, скриптов)
 warcraft-sound list                  # Список всех языков, цитат и переводов
+warcraft-sound sync                  # Подключить новых провайдеров позже без повторного git clone
+warcraft-sound doctor                # Диагностика Python, плеера, кэша, хуков и покрытия T3
 warcraft-sound volume 0.5            # Громкость (0.0 – 1.0)
-warcraft-sound mute                  # Выключить звук (enable — включить обратно)
+warcraft-sound mute                  # Выключить звук (`warcraft-sound enable` — вернуть)
 ```
 
-> **Важно про `--mute-t3`:** если T3 Code Desktop был открыт во время установки, перезапусти его (или переключи **Settings → General → Thread notifications → Off**), т.к. Electron кэширует `client-settings.json` в памяти. Если в T3 Code включены ещё Claude Code / Codex, общий мут отключит звук и для них.
+---
+
+## Поддерживаемые провайдеры (0 фоновых демонов)
+
+| Провайдер | Где работает | Нативная интеграция | Автодетект |
+| :--- | :--- | :--- | :---: |
+| **OpenCode** *(Ollama, DeepSeek, Qwen, GLM, OpenRouter)* | T3 Code и Standalone | Двойной v1 (`session.idle`) + v2 (`session.execution.succeeded`) плагин в `~/.config/opencode/plugins/` | Да |
+| **Claude Code** | T3 Code и Standalone | Нативный `Stop`-хук в `~/.claude/settings.json` *(учитывает кастомный `homePath` / `CLAUDE_CONFIG_DIR` из T3)* | Да |
+| **Codex** | T3 Code и Standalone | Нативный `Stop`-хук в `~/.codex/hooks.json` *(симлинкается в shadow-home T3, `config.toml` не трогаем)* | Да |
+| **Antigravity** | T3 Code и Standalone | Нативный `Stop`-плагин (`plugin.json` + `hooks.json` + скилл `/warcraft-sound`) | Да |
+| **Универсальный CLI** *(Pi, Cursor, Gemini CLI, `zsh`, скрипты)* | Везде | `warcraft-sound play` (с общим `cooldownSec` и защитой от повторов) | Всегда |
 
 ---
 
@@ -54,18 +77,16 @@ warcraft-sound mute                  # Выключить звук (enable — �
 ```bash
 # Подмножество языков для «Вавилона»:
 warcraft-sound langs ru,en,zh-cn
-./scripts/install-t3.sh --langs ru,en,zh-cn --mute-t3
+./scripts/install.sh --langs ru,en,zh-cn
 
 # Частный случай — только один русский (и, при желании, конкретная фракция):
 warcraft-sound langs ru
 warcraft-sound faction undead
-./scripts/install-t3.sh --lang ru --faction undead --mute-t3
+./scripts/install.sh --lang ru --faction undead
 
 # Вернуться в полный «Вавилон»:
 warcraft-sound вавилон
 ```
-
-Также работает прямо из чата через встроенный скилл `/warcraft-sound`.
 
 ---
 
@@ -83,16 +104,35 @@ warcraft-sound вавилон
 | 🇨🇿 | `cs` | Čeština | `human` | *"Jsem hotov!"* |
 | 🇧🇷 | `pt-br` | Português (BR) | `human` | *"Tarefa cumprida!"* |
 
-> **Бонусные реплики готовности** (`ko`, `es`, `pl`, `de/orc`, `cs/orc`) помечены как `"event": "ready"` и не мешают завершению по умолчанию (можно включить через `warcraft-sound include-ready on`). Если у тебя есть оригинальные WC3-рипы *«Исследование завершено»* на **испанском, польском, корейском, итальянском или традиционном китайском** — [присылай через Issue Form](https://github.com/timail/warcraft-research-complete/issues/new?template=new-voice.yml)!
+> **Бонусные реплики готовности** (`ko`, `es`, `pl`, `de/orc`, `cs/orc` — 7 клипов) помечены как `"event": "ready"` и не мешают завершению по умолчанию (можно включить через `warcraft-sound include-ready on`). Если у тебя есть оригинальные WC3-рипы *«Исследование завершено»* на **испанском, польском, корейском, итальянском или традиционном китайском** — [присылай через Issue Form](https://github.com/timail/warcraft-research-complete/issues/new?template=new-voice.yml)!
 
-## Почему так, а не через `app.asar` или фоновый демон?
+## Честные ограничения и заметки
 
-* В T3 Code штатные звуки зашиты в подписанный `app.asar` ([Discussion #29374](https://github.com/pingdotgg/t3code/discussions/29374), [#6686](https://github.com/pingdotgg/t3code/discussions/6686)), а Electron Web Audio ещё и держит Core Audio 30 секунд, ломая Bluetooth-наушники ([`t3code#54495`](https://github.com/pingdotgg/t3code/issues/54495)).
-* Наш нативный `Stop`-хук отрабатывает за **~45 мс** без фоновых демонов, ставится в `<profile>/config/plugins/` (не ломает автогенерацию названий тредов в T3 Code), сам пропускает `t3-antigravity-text-*` и сабагентов (`rootConversationId`), а отвязанный `afplay` сразу отпускает аудио-устройство.
-* В Git-репозитории нет бинарных файлов Blizzard — все клипы скачиваются с пинованных по commit SHA URL с проверкой SHA-256.
+* **ОС:** фокус на **macOS и Linux** (есть fallback для WSL; нативный установщик под Windows — следующим релизом).
+* **Без демонов и без чтения `statev2.sqlite`:** мы не вешаем `fswatch`/`watchdog` и не трогаем SQLite-базу T3 (`t3code#58198`), а отвязанный `afplay` сразу отпускает Core Audio (без 30-секундного бага Bluetooth из `t3code#54495`).
+* **Делегированные треды T3 (`delegate_task`) в Claude / Codex:** нативные сабагенты отфильтровываются, а параллельные T3-делегаты сглаживает наш общий `cooldownSec` (`2.0с`).
+* **Звук в OpenCode v2:** чтобы отключить встроенный «дзынь» OpenCode v2, добавь `"attention": { "sound": false }` (или `"plugins": ["*", "-opencode.notifications"]`) в `~/.config/opencode/cli.json` и перезапусти OpenCode / T3 Code.
+* **Заметка для Antigravity-only (PR `#39082`):** грядущий PR [`t3code#39082`](https://github.com/pingdotgg/t3code/pull/39082) может отключать автогенерацию заголовков тредов, если Antigravity — единственный включённый провайдер в T3 (при наличии второго провайдера T3 сам переключится, либо используй `--workspace <dir>`).
 
-## Удаление и восстановление звука T3
+## Точечная установка и удаление
 
 ```bash
-./scripts/install-t3.sh --uninstall --restore-t3
+# Подключить только выбранных провайдеров:
+./scripts/install.sh --only opencode
+./scripts/install.sh --only claude,codex --mute-t3=force
+
+# Посмотреть все шаги без изменений на диске / поставить только CLI `warcraft-sound play`:
+./scripts/install.sh --dry-run
+./scripts/install.sh --cli-only
+
+# Отдельный проект (.agents/plugins/) или установка Antigravity CLI по URL:
+./scripts/install.sh --workspace /path/to/project
+agy plugin install https://github.com/timail/warcraft-research-complete
+
+# Аккуратное удаление (и восстановление стандартного звука T3):
+warcraft-sound uninstall --restore-t3
 ```
+
+## Лицензия и атрибуция аудио
+
+Исходный код распространяется под лицензией **MIT** ([`LICENSE`](../LICENSE)). Аудиофайлы Blizzard **не хранятся в этом репозитории**: [`scripts/fetch.py`](../scripts/fetch.py) скачивает их локально по пинованным commit-SHA ссылкам из открытых архивов сообщества с проверкой SHA-256. Права на аудиоресурсы Warcraft III принадлежат © Blizzard Entertainment.

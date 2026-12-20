@@ -5,7 +5,8 @@
 <h1 align="center">Warcraft Research Complete</h1>
 
 <p align="center">
-  <strong>Babylon Mode by default</strong> for <strong>T3 Code</strong> &amp; <strong>Google Antigravity</strong>.<br/>
+  <strong>Warcraft III "Research complete" in Babylon Mode</strong> — zero-daemon native hooks for
+  <strong>T3 Code</strong>, <strong>OpenCode</strong> (open models), <strong>Claude Code</strong>, <strong>Codex</strong>, <strong>Antigravity</strong> &amp; any CLI.<br/>
   Every time your coding agent finishes a turn, an authentic <strong>Warcraft III</strong> voice announces completion in a <strong>different random language</strong> — never repeating twice in a row.
 </p>
 
@@ -30,48 +31,63 @@
 
 ## Quick Install (30 seconds — Babylon Mode out of the box)
 
-> **Compatibility:** Works with **Google Antigravity** inside **T3 Code**, **Antigravity CLI**, and **Antigravity App** on **macOS & Linux** (WSL fallback included; native Windows installer planned). *Using Claude Code or Codex in T3 Code? This plugin currently hooks Antigravity's native `Stop` event only.*
-
 ```bash
 git clone https://github.com/timail/warcraft-research-complete.git
 cd warcraft-research-complete
 
-# Downloads all 7 authentic completion languages (30 SHA-256 verified clips),
-# installs into T3 Code's Antigravity profile in Babylon Mode, and mutes T3's default chime:
-./scripts/install-t3.sh --mute-t3
+# Auto-detects & wires T3 Code, OpenCode, Claude Code, Codex & Antigravity,
+# downloads 7 authentic completion languages (30 SHA-256 verified clips),
+# and installs the provider-neutral `warcraft-sound` CLI:
+./scripts/install.sh
+
+# Optional: also silence T3 Code's built-in chime (only when all enabled T3 providers are hooked):
+./scripts/install.sh --mute-t3
 ```
 
-Open a new thread in T3 Code and let your agent finish a turn — **Tower of Babel unlocked.**
-Once installed, you can manage everything from anywhere via `warcraft-sound` (or delete the cloned folder):
+Start a new session or thread — **Tower of Babel unlocked.**
+Once installed, manage everything from anywhere via `warcraft-sound` (you can delete the cloned folder):
 
 ```bash
-warcraft-sound test                  # Spin Babylon Mode right now
+warcraft-sound test                  # Spin Babylon Mode right now (ignores cooldown)
+warcraft-sound play                  # Universal one-shot trigger (for Pi, Cursor, scripts)
 warcraft-sound list                  # Browse all languages, quotes & translations
+warcraft-sound sync                  # Auto-wire providers you add next week (no re-clone!)
+warcraft-sound doctor                # Verify Python, audio backend, clips, hooks & T3 coverage
 warcraft-sound volume 0.5            # Adjust volume (0.0 – 1.0)
-warcraft-sound mute                  # Silence alerts (warcraft-sound enable to resume)
+warcraft-sound mute                  # Silence alerts (`warcraft-sound enable` to resume)
 ```
+
+---
+
+## Supported Providers (Zero Background Daemons)
+
+| Provider | Where It Works | Native Integration | Auto-Detected |
+| :--- | :--- | :--- | :---: |
+| **OpenCode** *(Ollama, DeepSeek, Qwen, GLM, OpenRouter)* | T3 Code & Standalone | Dual v1 (`session.idle`) + v2 (`session.execution.succeeded`) plugin in `~/.config/opencode/plugins/` | Yes |
+| **Claude Code** | T3 Code & Standalone | Native `Stop` hook in `~/.claude/settings.json` *(honors custom T3 `homePath` / `CLAUDE_CONFIG_DIR`)* | Yes |
+| **Codex** | T3 Code & Standalone | Native `Stop` hook in `~/.codex/hooks.json` *(symlinked into T3 shadow homes — zero `config.toml` edits)* | Yes |
+| **Antigravity** | T3 Code & Standalone | Native `Stop` plugin (`plugin.json` + `hooks.json` + `/warcraft-sound` skill) | Yes |
+| **Universal CLI** *(Pi, Cursor, Gemini CLI, `zsh`, scripts)* | Anywhere | `warcraft-sound play` (respects `enabled`, `cooldownSec`, and Babylon no-repeat) | Always |
 
 ---
 
 ## Lowkey Option: Pick Specific Languages (or Just One)
 
-Love Babylon chaos, or prefer only a couple languages — or a single classic dub? Switching takes one command (both at install time and anytime later):
+Love Babylon chaos, or prefer only a couple languages — or a single classic dub? Switching takes one command:
 
 ```bash
 # Limit Babylon Mode to your favorite subset:
 warcraft-sound langs en,ru,zh-cn
-./scripts/install-t3.sh --langs en,ru,zh-cn --mute-t3
+./scripts/install.sh --langs en,ru,zh-cn
 
 # Special case — lock to a single language (and optionally a specific faction):
 warcraft-sound langs ru
 warcraft-sound faction undead
-./scripts/install-t3.sh --lang en --faction human --mute-t3
+./scripts/install.sh --lang en --faction human
 
 # Back to full Babylon Mode anytime:
 warcraft-sound babylon
 ```
-
-You can also ask your agent directly in chat via the bundled `/warcraft-sound` skill (e.g. *"test warcraft sound"*, *"set warcraft volume to 0.5"*, *"switch warcraft languages to en,ru,zh-cn"*).
 
 ---
 
@@ -106,33 +122,46 @@ Help expand Babylon Mode with **100% authentic** Blizzard WC3 *Research complete
 
 ---
 
-<details>
-<summary><strong>How it works under the hood (T3 Code &amp; Antigravity architecture)</strong></summary>
+## Honest Limitations & Notes
 
-- **Why not edit T3 Code's `app.asar`?** T3 Code hardcodes its two notification MP3s inside a signed, notarized `ElectronAsarIntegrity` bundle (see [`pingdotgg/t3code` Discussion #29374](https://github.com/pingdotgg/t3code/discussions/29374) & [#6686](https://github.com/pingdotgg/t3code/discussions/6686)).
-- **Why not a background file watcher?** Legacy adapters poll conversation files with `fswatch` / Python `watchdog` daemons and don't see T3 Code's isolated Antigravity profile ([`t3code#28116`](https://github.com/pingdotgg/t3code/issues/28116)). This plugin uses Antigravity's **native `Stop` lifecycle hook**: **~45 ms**, zero background daemon, zero `.bashrc` edits.
+- **OS focus:** Built and battle-tested for **macOS & Linux** (WSL fallback included; dedicated native Windows installer & MCI playback coming next).
+- **T3 Code `delegate_task` on Claude / Codex:** T3 Code launches delegated child threads as separate top-level Claude/Codex sessions (while native `Agent` / `SubAgent` subagents *are* filtered). Our cross-provider locked `cooldownSec` (default `2.0s`) prevents overlapping audio bursts.
+- **OpenCode v2 built-in sound:** To mute OpenCode v2's default sound, set `"attention": { "sound": false }` (or `"plugins": ["*", "-opencode.notifications"]`) in `~/.config/opencode/cli.json` and restart OpenCode / T3 Code.
+- **Antigravity-only T3 note (PR `#39082`):** Upcoming T3 Code PR [`#39082`](https://github.com/pingdotgg/t3code/pull/39082) checks plugin `hooks.json` in `isAntigravityTextGenerationAvailable`. If Antigravity is your *sole* enabled T3 provider, thread title generation may pause once `#39082` lands (enabling any second provider lets T3 auto-fallback, or use `--workspace <dir>`).
+
+<details>
+<summary><strong>How it works under the hood (zero daemons, zero Blizzard binaries)</strong></summary>
+
+- **Zero background daemons:** No `fswatch`/`watchdog` watchers, no reading T3's `statev2.sqlite` (`t3code#58198`), no `.bashrc`/`.zshrc` edits. Every installed provider fires its own native completion hook (~45 ms) pointing at a single XDG core (`~/.local/share/warcraft-research-complete/app/`) with absolute Python paths safe for GUI apps (repo-root `hooks.json` stays relative so standalone `agy plugin install` also works). Make sure `~/.local/bin` is on your `PATH` to call `warcraft-sound` directly.
+- **Zero-clobber hook merging:** Claude (`settings.json`) and Codex (`hooks.json`, Serde `deny_unknown_fields`-safe) are merged atomically with one-time backups and surgical `--wrc-managed` cleanup. Existing hooks are never touched; corrupt JSON is never overwritten.
 - **No Bluetooth 30-second audio leak:** Unlike Electron's Web Audio `AudioContext` ([`t3code#54495`](https://github.com/pingdotgg/t3code/issues/54495)), detached `afplay` releases macOS Core Audio immediately when the 1–2s clip ends.
-- **T3 Code safe:** Installs under `<profile>/config/plugins/` (NOT `config/hooks.json`), so T3 Code's built-in Antigravity text generation (thread titles, commit messages) stays enabled while internal `t3-antigravity-text-*` helper runs and subagents (`rootConversationId`) are skipped automatically.
-- **Zero Blizzard binaries in Git:** Audio files are fetched locally on demand from immutable commit-SHA-pinned URLs with strict SHA-256 verification and partial-failure resilience.
-- **Note on `--mute-t3`:** If T3 Code Desktop is running while you run `--mute-t3`, restart T3 Code (or toggle **Settings → General → Thread notifications → Off**), since Electron caches `client-settings.json` in memory. If you also use Claude Code or Codex in T3 Code, note that muting T3's global chime silences them too.
+- **Clean helper filtering:** Automatically skips T3 Code's internal title/commit generation across Antigravity (`t3-antigravity-text-*`), OpenCode (`"T3 Code *"`), Claude (`disableAllHooks`), and Codex (`features.codex_hooks=false`).
+- **Coverage-gated `--mute-t3`:** Refuses to globally mute T3 Code's built-in chime if you still have enabled unhooked T3 providers (pass `--mute-t3=force` to override; restart T3 Desktop if running).
 
 </details>
 
 <details>
-<summary><strong>Other install modes &amp; uninstall</strong></summary>
+<summary><strong>Targeted installs, Antigravity URL install &amp; clean uninstall</strong></summary>
 
 ```bash
-# Install for BOTH T3 Code and standalone Antigravity CLI/App:
-./scripts/install-t3.sh --t3 --agy --mute-t3
+# Install for specific provider(s) only:
+./scripts/install.sh --only opencode
+./scripts/install.sh --only claude,codex --mute-t3
+
+# Preview every change without touching disk:
+./scripts/install.sh --dry-run
+
+# Install core + `warcraft-sound play` CLI only (no provider hooks):
+./scripts/install.sh --cli-only
 
 # Install for a single project workspace only (.agents/plugins/):
-./scripts/install-t3.sh --workspace /path/to/project
+./scripts/install.sh --workspace /path/to/project
 
-# Standalone Antigravity CLI/App via GitHub URL (run fetch-sounds.sh once after to pre-warm cache):
+# Standalone Antigravity CLI/App directly via GitHub URL (does not install ~/.local/bin/warcraft-sound):
 agy plugin install https://github.com/timail/warcraft-research-complete
 
-# Uninstall (and optionally restore T3 Code's original notificationMode):
-./scripts/install-t3.sh --uninstall --restore-t3
+# Surgical uninstall (and restore T3 Code's original notificationMode):
+warcraft-sound uninstall --restore-t3
 ```
 
 </details>

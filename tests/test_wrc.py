@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Zero-dependency unit & integration test suite for warcraft-research-complete."""
+"""Zero-dependency unit & integration test suite for warcraft-research-complete v2.0."""
 
 from __future__ import annotations
 
@@ -9,6 +9,7 @@ import importlib.util
 import json
 import os
 import re
+import shutil
 import socketserver
 import subprocess
 import sys
@@ -21,7 +22,11 @@ from unittest import mock
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SCRIPTS_DIR = REPO_ROOT / "scripts"
+ADAPTERS_DIR = REPO_ROOT / "adapters"
 CATALOG_PATH = SCRIPTS_DIR / "catalog.json"
+
+if str(SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS_DIR))
 
 
 def load_module(name: str, path: Path):
@@ -34,6 +39,8 @@ def load_module(name: str, path: Path):
 
 PS = load_module("play_sound", SCRIPTS_DIR / "play-sound.py")
 FETCH = load_module("fetch_mod", SCRIPTS_DIR / "fetch.py")
+ADAPTERS = load_module("wrc_adapters_mod", SCRIPTS_DIR / "wrc_adapters.py")
+INSTALLER = load_module("wrc_install_mod", SCRIPTS_DIR / "wrc_install.py")
 
 
 class TestCatalogIntegrity(unittest.TestCase):
@@ -84,11 +91,13 @@ class TestCatalogIntegrity(unittest.TestCase):
             text = readme.read_text(encoding="utf-8")
             for lcode in ("en", "ru", "zh-cn", "de", "fr", "cs", "pt-br"):
                 self.assertIn(f"`{lcode}`", text, f"{readme.name} missing language `{lcode}`")
+            self.assertIn("./scripts/install.sh", text, f"{readme.name} missing ./scripts/install.sh")
 
     def test_plugin_and_hooks_json_valid(self) -> None:
         plugin = json.loads((REPO_ROOT / "plugin.json").read_text(encoding="utf-8"))
         hooks = json.loads((REPO_ROOT / "hooks.json").read_text(encoding="utf-8"))
         self.assertEqual(plugin["name"], "warcraft-research-complete")
+        self.assertEqual(plugin["version"], "2.0.0")
         self.assertIn("Stop", hooks["warcraft-research-complete"])
 
 
@@ -99,7 +108,6 @@ class TestBabylonAndHookLogic(unittest.TestCase):
         self.sounds = self.root / "sounds"
         self.state = self.root / "state"
         self.catalog = PS.load_catalog()
-        # Populate synthetic audio files for all 37 catalog entries
         for lcode, lmeta in self.catalog["languages"].items():
             ldir = self.sounds / lcode
             ldir.mkdir(parents=True, exist_ok=True)
@@ -114,7 +122,6 @@ class TestBabylonAndHookLogic(unittest.TestCase):
             },
         )
         self.env_patch.start()
-        # Put sounds at XDG_DATA_HOME/warcraft-research-complete/sounds
         target = self.root / "xdg_data" / "warcraft-research-complete"
         target.mkdir(parents=True, exist_ok=True)
         self.sounds.rename(target / "sounds")
@@ -134,7 +141,6 @@ class TestBabylonAndHookLogic(unittest.TestCase):
             p, lcode, vkey, _, _ = PS.find_sound_file(cfg, self.catalog, last_lang=prev)
             self.assertIsNotNone(p)
             self.assertNotEqual(lcode, prev, "Babylon must not repeat consecutive languages")
-            # Must NEVER pick a ready/ack clip in default Babylon Mode!
             self.assertEqual(
                 self.catalog["languages"][lcode]["voices"][vkey]["event"],
                 "complete",
@@ -144,7 +150,6 @@ class TestBabylonAndHookLogic(unittest.TestCase):
             counts[lcode] += 1
 
         self.assertEqual(set(counts.keys()), {"en", "ru", "zh-cn", "de", "fr", "cs", "pt-br"})
-        # Uniform language sampling check (280 / 7 = 40 expected per lang)
         for lc, cnt in counts.items():
             self.assertGreaterEqual(cnt, 18, f"Language {lc} under-sampled: {counts}")
 
@@ -160,7 +165,6 @@ class TestBabylonAndHookLogic(unittest.TestCase):
             seen.add(lcode)
         self.assertEqual(seen, {"ru", "zh-cn", "de"})
 
-        # Explicit ready-only language still works cleanly
         p, lcode, vkey, _, _ = PS.find_sound_file(cfg, self.catalog, lang_override="ko")
         self.assertIsNotNone(p)
         self.assertEqual(lcode, "ko")
@@ -181,6 +185,96 @@ class TestBabylonAndHookLogic(unittest.TestCase):
         self.assertFalse(PS.should_consider_playing({**base, "terminationReason": "USER_CANCELED"}, cfg))
         self.assertFalse(PS.should_consider_playing({**base, "fullyIdle": False}, cfg))
         self.assertFalse(PS.should_consider_playing(base, {**cfg, "enabled": False}))
+
+    def test_provider_adapter_contracts_and_stdout(self) -> None:
+        cfg = dict(PS.DEFAULT_CONFIG)
+
+        # Claude Code Stop payload & loop guard
+        claude_stop = {"hook_event_name": "Stop", "stop_hook_active": False, "session_id": "s1", "cwd": "/repo"}
+        self.assertEqual(ADAPTERS.infer_source(claude_stop), "claude")
+        self.assertTrue(ADAPTERS.should_play_for_source("claude", claude_stop, cfg))
+        self.assertFalse(ADAPTERS.should_play_for_source("claude", {**claude_stop, "stop_hook_active": True}, cfg))
+        self.assertFalse(ADAPTERS.should_play_for_source("claude", {**claude_stop, "hook_event_name": "SubagentStop"}, cfg))
+        self.assertTrue(
+            ADAPTERS.should_play_for_source("claude", {**claude_stop, "hook_event_name": "SubagentStop"}, {**cfg, "notifySubagents": True})
+        )
+        self.assertFalse(ADAPTERS.should_play_for_source("claude", {**claude_stop, "agent_id": "sub-1"}, cfg))
+
+        # Codex Stop payload & loop guard
+        codex_stop = {
+            "hook_event_name": "Stop",
+            "turn_id": "t1",
+            "session_id": "s1",
+            "stop_hook_active": False,
+            "cwd": "/repo",
+        }
+        self.assertEqual(ADAPTERS.infer_source(codex_stop), "codex")
+        self.assertTrue(ADAPTERS.should_play_for_source("codex", codex_stop, cfg))
+        self.assertFalse(ADAPTERS.should_play_for_source("codex", {**codex_stop, "stop_hook_active": True}, cfg))
+
+        # OpenCode subagent & T3 internal title filtering
+        self.assertTrue(ADAPTERS.should_play_for_source("opencode", {}, cfg))
+        self.assertFalse(ADAPTERS.should_play_for_source("opencode", {}, cfg, is_subagent=True))
+        self.assertTrue(ADAPTERS.should_play_for_source("opencode", {}, {**cfg, "notifySubagents": True}, is_subagent=True))
+        self.assertFalse(ADAPTERS.should_play_for_source("opencode", {"title": "T3 Code generateThreadTitle"}, cfg))
+
+        # Unknown --source (e.g. cursor, pi) MUST map to 'cli' and emit empty stdout (never antigravity allow JSON!)
+        self.assertEqual(ADAPTERS.infer_source({}, "cursor"), "cli")
+        self.assertEqual(ADAPTERS.infer_source({}, "pi"), "cli")
+        self.assertEqual(ADAPTERS.format_hook_stdout("cli"), "")
+
+        # Claude/Codex must also skip T3 internal antigravity text-gen cwd
+        self.assertFalse(
+            ADAPTERS.should_play_for_source("claude", {**claude_stop, "cwd": "/tmp/t3-antigravity-text-xyz"}, cfg)
+        )
+
+        # Host-exact stdout contracts: Antigravity prints {"decision":"allow"}, all others print empty stdout
+        self.assertEqual(ADAPTERS.format_hook_stdout("antigravity"), '{"decision": "allow"}\n')
+        for src in ("claude", "codex", "opencode", "cli"):
+            self.assertEqual(ADAPTERS.format_hook_stdout(src), "")
+
+    def test_hook_subprocess_stdout_contracts_fail_open(self) -> None:
+        env = {
+            **os.environ,
+            "WARCRAFT_NOTIFY_CONFIG": str(self.root / "cfg.json"),
+            "WARCRAFT_NOTIFY_STATE_DIR": str(self.state),
+            "XDG_DATA_HOME": str(self.root / "xdg_data"),
+        }
+        (self.root / "cfg.json").write_text(json.dumps({"enabled": False}), encoding="utf-8")
+
+        # Antigravity must output {"decision": "allow"} even on corrupt stdin
+        res_agy = subprocess.run(
+            [sys.executable, str(SCRIPTS_DIR / "play-sound.py")],
+            input="{broken json",
+            text=True,
+            capture_output=True,
+            env=env,
+        )
+        self.assertEqual(res_agy.returncode, 0)
+        self.assertEqual(json.loads(res_agy.stdout), {"decision": "allow"})
+
+        # Claude, Codex & unknown CLI sources (--source cursor/pi) must exit 0 with empty stdout
+        for src in ("claude", "codex", "cursor", "pi"):
+            res = subprocess.run(
+                [sys.executable, str(SCRIPTS_DIR / "play-sound.py"), "--source", src, "--wrc-managed"],
+                input=json.dumps({"hook_event_name": "Stop", "stop_hook_active": False}),
+                text=True,
+                capture_output=True,
+                env=env,
+            )
+            self.assertEqual(res.returncode, 0)
+            self.assertEqual(res.stdout, "", f"{src} hook must emit empty stdout, got: {res.stdout!r}")
+
+        # Non-dict JSON stdin ([], null) must not crash or trigger playback
+        res_arr = subprocess.run(
+            [sys.executable, str(SCRIPTS_DIR / "play-sound.py"), "--source", "claude"],
+            input="[]",
+            text=True,
+            capture_output=True,
+            env=env,
+        )
+        self.assertEqual(res_arr.returncode, 0)
+        self.assertEqual(res_arr.stdout, "")
 
     def test_concurrent_hooks_respect_state_lock_cooldown(self) -> None:
         cfg = dict(PS.DEFAULT_CONFIG, cooldownSec=5.0)
@@ -226,20 +320,39 @@ class TestBabylonAndHookLogic(unittest.TestCase):
             self.assertEqual(env["LD_LIBRARY_PATH"], "/usr/local/lib")
 
 
-class TestConfigureAndInstaller(unittest.TestCase):
+class TestMultiProviderInstallerAndCLI(unittest.TestCase):
     def setUp(self) -> None:
         self.tmp = tempfile.TemporaryDirectory()
         self.root = Path(self.tmp.name)
+        self.home = self.root / "home"
+        self.home.mkdir(parents=True, exist_ok=True)
         self.cfg = self.root / "config.json"
+        self.xdg_data = self.root / "data"
+        self.xdg_cfg = self.root / "xdg_cfg"
+        self.bin_dir = self.root / "bin"
+        self.t3_home = self.root / "t3"
+
         self.env = {
             **os.environ,
+            "HOME": str(self.home),
             "WARCRAFT_NOTIFY_CONFIG": str(self.cfg),
             "WARCRAFT_NOTIFY_STATE_DIR": str(self.root / "state"),
-            "XDG_DATA_HOME": str(self.root / "data"),
-            "T3CODE_HOME": str(self.root / "t3"),
-            "HOME": str(self.root / "home"),
+            "WARCRAFT_NOTIFY_BIN_DIR": str(self.bin_dir),
+            "XDG_DATA_HOME": str(self.xdg_data),
+            "XDG_CONFIG_HOME": str(self.xdg_cfg),
+            "T3CODE_HOME": str(self.t3_home),
         }
-        (self.root / "home").mkdir(parents=True, exist_ok=True)
+        # Strip host env overrides so tests stay 100% isolated
+        for k in ("CLAUDE_CONFIG_DIR", "CODEX_HOME", "OPENCODE_CONFIG_DIR", "WARCRAFT_NOTIFY_APP_DIR"):
+            self.env.pop(k, None)
+
+        # Pre-seed synthetic audio clips so installer tests never need network
+        cat = PS.load_catalog()
+        for lcode, lmeta in cat["languages"].items():
+            ldir = self.xdg_data / "warcraft-research-complete" / "sounds" / lcode
+            ldir.mkdir(parents=True, exist_ok=True)
+            for vmeta in lmeta["voices"].values():
+                (ldir / vmeta["file"]).write_bytes(b"RIFF0000WAVEfmt ")
 
     def tearDown(self) -> None:
         self.tmp.cleanup()
@@ -254,7 +367,6 @@ class TestConfigureAndInstaller(unittest.TestCase):
             )
             self.assertNotEqual(res.returncode, 0, f"Should reject volume {bad}")
 
-        # Corrupt JSON must not be silently overwritten!
         self.cfg.write_text("{corrupt json", encoding="utf-8")
         res = subprocess.run(
             [str(SCRIPTS_DIR / "configure.sh"), "volume", "0.5"],
@@ -265,37 +377,253 @@ class TestConfigureAndInstaller(unittest.TestCase):
         self.assertNotEqual(res.returncode, 0)
         self.assertEqual(self.cfg.read_text(encoding="utf-8"), "{corrupt json")
 
-    def test_installer_self_copy_guard_and_mute_restore(self) -> None:
-        # Setup fake T3 userdata with client-settings.json and antigravity profile
-        userdata = self.root / "t3" / "userdata"
-        profile = userdata / "providers" / "antigravity" / "testhash"
-        (profile / "config").mkdir(parents=True, exist_ok=True)
+    def test_json_stop_hook_zero_clobber_roundtrip_and_codex_strict_schema(self) -> None:
+        settings = self.root / "claude_settings.json"
+        existing = {
+            "theme": "dark",
+            "hooks": {
+                "PreToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "command": "echo pre"}]}],
+                "Stop": [{"hooks": [{"type": "command", "command": "echo existing-user-hook"}]}],
+            },
+        }
+        settings.write_text(json.dumps(existing, indent=2), encoding="utf-8")
+        cmd = "/opt/homebrew/bin/python3 /tmp/app/scripts/play-sound.py --source claude --wrc-managed"
+
+        # Install twice -> must be strictly idempotent and preserve sibling hooks
+        st1, _ = INSTALLER.upsert_json_stop_hook(settings, cmd)
+        st2, _ = INSTALLER.upsert_json_stop_hook(settings, cmd)
+        self.assertEqual(st1, "installed")
+        self.assertEqual(st2, "installed")
+
+        after = json.loads(settings.read_text(encoding="utf-8"))
+        self.assertEqual(after["theme"], "dark")
+        self.assertIn("PreToolUse", after["hooks"])
+        stop_cmds = [h["command"] for g in after["hooks"]["Stop"] for h in g["hooks"]]
+        self.assertEqual(stop_cmds.count("echo existing-user-hook"), 1)
+        self.assertEqual(stop_cmds.count(cmd), 1)
+        self.assertTrue(Path(f"{settings}.wrc.bak").is_file())
+
+        # Uninstall -> restores exact sibling hooks and leaves theme intact
+        rm_st, _ = INSTALLER.remove_json_stop_hook(settings, delete_if_empty=False)
+        self.assertEqual(rm_st, "removed")
+        final = json.loads(settings.read_text(encoding="utf-8"))
+        self.assertEqual(final["theme"], "dark")
+        final_cmds = [h["command"] for g in final["hooks"]["Stop"] for h in g["hooks"]]
+        self.assertEqual(final_cmds, ["echo existing-user-hook"])
+
+        # Codex hooks.json strict schema: ONLY "hooks" top-level key (Serde deny_unknown_fields)
+        codex_hooks = self.root / "codex_hooks.json"
+        INSTALLER.upsert_json_stop_hook(codex_hooks, cmd.replace("claude", "codex"))
+        codex_doc = json.loads(codex_hooks.read_text(encoding="utf-8"))
+        self.assertEqual(set(codex_doc.keys()), {"hooks"})
+        self.assertEqual(set(codex_doc["hooks"].keys()), {"Stop"})
+        # Removing sole Codex hook deletes empty hooks.json cleanly
+        rm_cx, _ = INSTALLER.remove_json_stop_hook(codex_hooks, delete_if_empty=True)
+        self.assertEqual(rm_cx, "removed")
+        self.assertFalse(codex_hooks.exists())
+
+        # Corrupt JSON and wrong-type JSON must never crash or overwrite
+        bad_json = self.root / "corrupt.json"
+        bad_json.write_text("{not valid", encoding="utf-8")
+        bad_st, _ = INSTALLER.upsert_json_stop_hook(bad_json, cmd)
+        self.assertEqual(bad_st, "error")
+        self.assertEqual(bad_json.read_text(encoding="utf-8"), "{not valid")
+
+        for bad_doc in ('{"hooks": "oops"}', '{"hooks": []}', '{"hooks": {"Stop": 123}}'):
+            bad_json.write_text(bad_doc, encoding="utf-8")
+            st_bad, _ = INSTALLER.upsert_json_stop_hook(bad_json, cmd)
+            self.assertEqual(st_bad, "error", f"Should reject wrong-type JSON: {bad_doc}")
+            self.assertEqual(bad_json.read_text(encoding="utf-8"), bad_doc)
+
+        # Explicit null hooks / hooks.Stop should succeed cleanly without crashing
+        null_json = self.root / "null_hooks.json"
+        null_json.write_text('{"hooks": {"Stop": null}}', encoding="utf-8")
+        st_null, _ = INSTALLER.upsert_json_stop_hook(null_json, cmd)
+        self.assertEqual(st_null, "installed")
+        self.assertTrue(INSTALLER.has_managed_json_stop_hook(null_json))
+
+        # Dotfile manager symlink (GNU Stow / chezmoi) must be preserved across writes and uninstalls
+        real_target = self.root / "dotfiles" / "claude_settings.json"
+        real_target.parent.mkdir(parents=True, exist_ok=True)
+        real_target.write_text('{"theme": "light"}\n', encoding="utf-8")
+        link_path = self.root / "linked_settings.json"
+        link_path.symlink_to(real_target)
+        st_link, _ = INSTALLER.upsert_json_stop_hook(link_path, cmd)
+        self.assertEqual(st_link, "installed")
+        self.assertTrue(link_path.is_symlink(), "Symlink must not be replaced by a regular file")
+        self.assertTrue(INSTALLER.has_managed_json_stop_hook(real_target))
+        rm_link, _ = INSTALLER.remove_json_stop_hook(link_path, delete_if_empty=True)
+        self.assertEqual(rm_link, "removed")
+        self.assertTrue(link_path.is_symlink(), "Uninstall must preserve dotfile symlink")
+
+    def test_offline_e2e_install_coverage_gate_doctor_and_uninstall(self) -> None:
+        userdata = self.t3_home / "userdata"
+        agy_profile = userdata / "providers" / "antigravity" / "testhash"
+        (agy_profile / "config").mkdir(parents=True, exist_ok=True)
+        custom_claude = self.root / "custom-claude-home"
+        custom_codex = self.root / "custom-codex-home"
+        custom_oc = self.root / "custom-opencode-home"
+        custom_claude.mkdir()
+        custom_codex.mkdir()
+        custom_oc.mkdir()
+
+        t3_settings = {
+            "providerInstances": {
+                "antigravity": {"driver": "antigravity", "enabled": True},
+                "claude-custom": {"driver": "claudeAgent", "enabled": True, "config": {"homePath": str(custom_claude)}},
+                "codex-custom": {"driver": "codex", "enabled": True, "config": {"homePath": str(custom_codex)}},
+                "opencode-custom": {
+                    "driver": "opencode",
+                    "enabled": True,
+                    "environment": [{"name": "OPENCODE_CONFIG_DIR", "value": str(custom_oc)}],
+                },
+                "fx-unhooked": {"driver": "fx", "enabled": True},
+            }
+        }
+        (userdata / "settings.json").write_text(json.dumps(t3_settings), encoding="utf-8")
         cs = userdata / "client-settings.json"
         cs.write_text('{"notificationMode":"sound","theme":"dark"}', encoding="utf-8")
 
-        # Pre-seed 1 sound file so install doesn't need network
-        sdir = self.root / "data" / "warcraft-research-complete" / "sounds" / "en"
-        sdir.mkdir(parents=True, exist_ok=True)
-        cat = PS.load_catalog()
-        # Use workspace install test via mocked catalog? Better: test --mute-t3 & --restore-t3 directly
-        # and test self-deletion guard on an already-copied plugin dir
-        installed = profile / "config" / "plugins" / "warcraft-research-complete"
-        installed.mkdir(parents=True, exist_ok=True)
-        for f in ("plugin.json", "hooks.json", "README.md", "LICENSE"):
-            (installed / f).write_bytes((REPO_ROOT / f).read_bytes())
-        subprocess.run(["cp", "-R", str(REPO_ROOT / "assets"), str(REPO_ROOT / "scripts"), str(REPO_ROOT / "skills"), str(installed)], check=True)
+        with mock.patch.dict(os.environ, self.env, clear=True):
+            # 1. Install with safe --mute-t3 -> MUST refuse to mute T3 because `fx` is unhooked!
+            rc = INSTALLER.run_install_or_sync(
+                REPO_ROOT,
+                selected=set(INSTALLER.ALL_TARGETS),
+                explicit=set(),
+                mute_mode="safe",
+                quiet=True,
+                configure_audio=False,
+            )
+            self.assertEqual(rc, 0)
+            self.assertEqual(json.loads(cs.read_text(encoding="utf-8"))["notificationMode"], "sound")
 
-        # Running install-t3.sh FROM the installed dir with --restore-t3 / --mute-t3 must NOT delete itself!
-        # Simulate self-copy check by calling bash function via --mute-t3 --quiet --lang en? Needs network if not cached.
-        # Test mute + idempotent backup preservation + restore directly:
-        res_m1 = subprocess.run(
-            ["bash", "-c", f'source /dev/null; "{installed}/scripts/install-t3.sh" --restore-t3'],
-            env=self.env,
-            text=True,
-            capture_output=True,
+            # Verify all 4 providers were wired at their custom homes + XDG core + shim
+            app_dir = self.xdg_data / "warcraft-research-complete" / "app"
+            self.assertTrue((app_dir / "scripts" / "play-sound.py").is_file())
+            self.assertTrue((self.bin_dir / "warcraft-sound").is_file())
+            self.assertTrue((agy_profile / "config" / "plugins" / "warcraft-research-complete" / "hooks.json").is_file())
+            self.assertTrue(INSTALLER.has_managed_json_stop_hook(custom_claude / "settings.json"))
+            self.assertTrue(INSTALLER.has_managed_json_stop_hook(custom_codex / "hooks.json"))
+            oc_js = custom_oc / "plugins" / "warcraft-research-complete.js"
+            self.assertTrue(oc_js.is_file())
+            self.assertIn(str(app_dir / "scripts" / "play-sound.py"), oc_js.read_text(encoding="utf-8"))
+
+            # Verify installed T3 Antigravity hooks.json uses GUI-safe absolute path and preserves adapters/
+            installed_t3_plugin = agy_profile / "config" / "plugins" / "warcraft-research-complete"
+            self.assertTrue((installed_t3_plugin / "adapters" / "opencode" / "warcraft-research-complete.js").is_file())
+            installed_hooks = json.loads((installed_t3_plugin / "hooks.json").read_text(encoding="utf-8"))
+            agy_cmd = installed_hooks["warcraft-research-complete"]["Stop"][0]["command"]
+            self.assertIn(str(app_dir / "scripts" / "play-sound.py"), agy_cmd)
+            self.assertIn("--source antigravity", agy_cmd)
+
+            # Verify re-running install.sh --only claude --skip-fetch preserves existing user config.json!
+            self.cfg.write_text(json.dumps({"language": "ru", "faction": "undead"}), encoding="utf-8")
+            rc_keep = INSTALLER.main(["--only", "claude", "--skip-fetch", "--quiet"])
+            self.assertEqual(rc_keep, 0)
+            self.assertEqual(json.loads(self.cfg.read_text(encoding="utf-8"))["language"], "ru")
+
+            # Verify --uninstall --skip opencode preserves core app & shim
+            rc_partial_u = INSTALLER.main(["--uninstall", "--skip", "opencode"])
+            self.assertEqual(rc_partial_u, 0)
+            self.assertTrue(app_dir.is_dir(), "Partial uninstall with --skip must preserve core app")
+            self.assertTrue((self.bin_dir / "warcraft-sound").is_file())
+            self.assertTrue(oc_js.is_file())
+
+            # Verify corrupt T3 settings.json blocks safe --mute-t3
+            (userdata / "settings.json").write_text("{corrupt", encoding="utf-8")
+            INSTALLER.mute_t3_chime(INSTALLER.inspect_t3_settings(), {"t3", "claude", "codex", "opencode"}, force=False)
+            self.assertEqual(json.loads(cs.read_text(encoding="utf-8"))["notificationMode"], "sound")
+            (userdata / "settings.json").write_text(json.dumps(t3_settings), encoding="utf-8")
+
+            # Verify Codex config.toml read-only doctor warning detection
+            (custom_codex / "config.toml").write_text("[features]\nhooks = false\n", encoding="utf-8")
+            warns = INSTALLER.check_codex_config_toml(custom_codex)
+            self.assertTrue(any("disabled" in w for w in warns))
+
+            # 2. Force mute -> mutes T3 & preserves backup, then restore brings back "sound"
+            INSTALLER.run_install_or_sync(
+                REPO_ROOT,
+                selected=set(INSTALLER.ALL_TARGETS),
+                explicit=set(),
+                mute_mode="force",
+                quiet=True,
+                configure_audio=False,
+            )
+            self.assertEqual(json.loads(cs.read_text(encoding="utf-8"))["notificationMode"], "off")
+            self.assertTrue(Path(f"{cs}.bak").is_file())
+
+            # 3. Uninstall with restore_t3 -> cleans up hooks, plugin, app, shim & restores T3 sound
+            rc_u = INSTALLER.run_uninstall(
+                selected=set(INSTALLER.ALL_TARGETS),
+                remove_core=True,
+                restore_t3=True,
+            )
+            self.assertEqual(rc_u, 0)
+            self.assertEqual(json.loads(cs.read_text(encoding="utf-8"))["notificationMode"], "sound")
+            self.assertFalse(INSTALLER.has_managed_json_stop_hook(custom_claude / "settings.json"))
+            self.assertFalse((custom_codex / "hooks.json").exists())
+            self.assertFalse(oc_js.exists())
+            self.assertFalse(app_dir.exists())
+            self.assertFalse((self.bin_dir / "warcraft-sound").exists())
+
+    def test_opencode_js_plugin_v1_and_v2_runtime_contract(self) -> None:
+        if not shutil.which("node"):
+            self.skipTest("node not installed")
+        tpl = ADAPTERS_DIR / "opencode" / "warcraft-research-complete.js"
+        # Render plugin pointing to a tiny fake python script that logs invocations to a file
+        log_file = self.root / "oc_calls.jsonl"
+        fake_play = self.root / "fake_play.py"
+        fake_play.write_text(
+            f"import json, sys\nwith open({str(log_file)!r}, 'a', encoding='utf-8') as f: f.write(json.dumps(sys.argv[1:]) + '\\n')\n",
+            encoding="utf-8",
         )
-        self.assertEqual(res_m1.returncode, 0)
-        self.assertTrue((installed / "plugin.json").is_file(), "Installed plugin must still exist")
+        rendered = self.root / "plugin.mjs"
+        INSTALLER.install_opencode_plugin(self.root / "oc", tpl, sys.executable, fake_play)
+        installed_js = self.root / "oc" / "plugins" / "warcraft-research-complete.js"
+        installed_js.rename(rendered)
+
+        harness = f"""
+import plugin from {json.dumps(rendered.as_uri())};
+if (plugin.id !== "warcraft-research-complete") throw new Error("bad id");
+
+// 1. Test OpenCode v1 lifecycle (including fast-delete race before session.idle!)
+const v1 = await plugin.server({{ client: {{ session: {{ get: async () => undefined }} }} }});
+await v1.event({{ event: {{ type: "session.created", properties: {{ info: {{ id: "t3gen", title: "T3 Code generateThreadTitle" }} }} }} }});
+await v1.event({{ event: {{ type: "session.deleted", properties: {{ info: {{ id: "t3gen" }} }} }} }}); // Fast T3 finalizer delete!
+await v1.event({{ event: {{ type: "session.idle", properties: {{ sessionID: "t3gen" }} }} }}); // MUST STILL BE SKIPPED via tombstone
+await v1.event({{ event: {{ type: "session.created", properties: {{ info: {{ id: "sub1", parentID: "root1", title: "Subagent" }} }} }} }});
+await v1.event({{ event: {{ type: "session.idle", properties: {{ sessionID: "sub1" }} }} }}); // MUST PASS --subagent
+await v1.event({{ event: {{ type: "session.created", properties: {{ info: {{ id: "main1", title: "Build feature" }} }} }} }});
+await v1.event({{ event: {{ type: "session.idle", properties: {{ sessionID: "main1" }} }} }}); // MUST PLAY
+
+// 2. Test OpenCode v2 lifecycle (ctx.event.subscribe + fast-delete race + session.execution.succeeded)
+const v2Events = [
+  {{ type: "session.created", data: {{ sessionID: "v2gen", title: "T3 Code generateBranchName" }} }},
+  {{ type: "session.deleted", data: {{ sessionID: "v2gen" }} }},
+  {{ type: "session.execution.succeeded", data: {{ sessionID: "v2gen" }} }},
+  {{ type: "session.created", data: {{ sessionID: "v2main", title: "Fix bug" }} }},
+  {{ type: "session.execution.succeeded", data: {{ sessionID: "v2main" }} }},
+];
+const cleanup = plugin.setup({{
+  event: {{
+    async *subscribe() {{
+      for (const ev of v2Events) yield ev;
+    }},
+  }},
+  session: {{ get: async () => null }},
+}});
+await new Promise((r) => setTimeout(r, 350));
+cleanup();
+"""
+        res = subprocess.run(["node", "--input-type=module", "-e", harness], text=True, capture_output=True)
+        self.assertEqual(res.returncode, 0, f"Node harness failed: {res.stderr}")
+        lines = [json.loads(line) for line in log_file.read_text(encoding="utf-8").splitlines() if line.strip()]
+        # Expect exactly 3 calls: sub1 (with --subagent), main1 (v1), v2main (v2); both T3 Code title-gen skipped!
+        self.assertEqual(len(lines), 3, f"Unexpected OpenCode calls: {lines}")
+        sub_calls = [c for c in lines if "--subagent" in c]
+        root_calls = [c for c in lines if "--subagent" not in c]
+        self.assertEqual(len(sub_calls), 1)
+        self.assertEqual(len(root_calls), 2)
 
 
 class TestResilientFetcher(unittest.TestCase):
@@ -333,7 +661,6 @@ class TestResilientFetcher(unittest.TestCase):
             try:
                 with tempfile.TemporaryDirectory() as td:
                     dest = Path(td)
-                    # 1. Retry recovers from 503
                     st, _, _, _ = FETCH.fetch_clip(
                         "en",
                         "flaky",
@@ -344,7 +671,6 @@ class TestResilientFetcher(unittest.TestCase):
                     self.assertEqual(st, "dl")
                     self.assertGreaterEqual(attempts["flaky"], 2)
 
-                    # 2. Dead 404 returns err cleanly without leaving .tmp
                     st2, _, _, _ = FETCH.fetch_clip(
                         "en",
                         "dead",

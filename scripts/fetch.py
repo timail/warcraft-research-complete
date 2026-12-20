@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
-"""Resilient, SHA-256 verified downloader for Warcraft III voice lines."""
+"""Parallel, SHA-256 verified, partial-failure-resilient Warcraft III audio fetcher."""
 
 from __future__ import annotations
 
-import argparse
 import concurrent.futures
 import hashlib
 import json
@@ -13,21 +12,19 @@ import subprocess
 import sys
 import tempfile
 import time
-import urllib.error
 import urllib.request
 from pathlib import Path
 from typing import Any
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 CATALOG_PATH = SCRIPT_DIR / "catalog.json"
-MAX_AUDIO_BYTES = 5 * 1024 * 1024  # 5 MiB safety cap
-USER_AGENT = "warcraft-research-complete/1.3"
-BABYLON_TOKENS = {"babylon", "babel", "random", "вавилон"}
+PLUGIN_NAME = "warcraft-research-complete"
+MAX_BYTES = 5 * 1024 * 1024  # 5 MiB safety cap per clip
+USER_AGENT = "warcraft-research-complete/2.0.0"
 
 
-def default_sounds_dir() -> Path:
-    base = Path(os.environ.get("XDG_DATA_HOME") or (Path.home() / ".local" / "share"))
-    return base / "warcraft-research-complete" / "sounds"
+def load_catalog() -> dict[str, Any]:
+    return json.loads(CATALOG_PATH.read_text(encoding="utf-8"))
 
 
 def sha256_file(path: Path) -> str:
@@ -38,217 +35,242 @@ def sha256_file(path: Path) -> str:
     return h.hexdigest()
 
 
-def download_to_file(url: str, dest: Path, timeout: int = 20) -> None:
+def download_bytes(url: str, dest_tmp: Path, *, timeout: int = 20) -> None:
+    if not url.startswith("https://") and not url.startswith("http://127.0.0.1:") and not url.startswith("http://localhost:"):
+        raise RuntimeError(f"refusing non-HTTPS URL: {url}")
+
     curl = shutil.which("curl")
     if curl:
-        res = subprocess.run(
-            [
-                curl,
-                "-fsSL",
-                "--max-time",
-                str(timeout),
-                "--max-filesize",
-                str(MAX_AUDIO_BYTES),
-                "-A",
-                USER_AGENT,
-                "-o",
-                str(dest),
-                url,
-            ],
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.PIPE,
-            text=True,
-        )
-        if res.returncode == 0 and dest.is_file() and dest.stat().st_size > 0:
-            return
-        raise RuntimeError(f"curl failed (rc={res.returncode}): {res.stderr.strip()}")
+        cmd = [
+            curl,
+            "-fsSL",
+            "--connect-timeout",
+            "10",
+            "--max-time",
+            str(timeout),
+            "--max-filesize",
+            str(MAX_BYTES),
+            "-A",
+            USER_AGENT,
+            "-o",
+            str(dest_tmp),
+        ]
+        if url.startswith("https://"):
+            cmd.extend(["--proto", "=https", "--proto-redir", "=https"])
+        cmd.extend(["--", url])
+        res = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=timeout + 10)
+        if res.returncode != 0:
+            raise RuntimeError(res.stderr.strip() or f"curl exited {res.returncode}")
+        if dest_tmp.stat().st_size > MAX_BYTES:
+            raise RuntimeError(f"clip exceeds {MAX_BYTES} bytes cap")
+        return
 
     req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
-    total = 0
-    with urllib.request.urlopen(req, timeout=timeout) as resp, dest.open("wb") as out:
-        while True:
-            chunk = resp.read(65536)
-            if not chunk:
-                break
-            total += len(chunk)
-            if total > MAX_AUDIO_BYTES:
-                raise RuntimeError(f"Audio file exceeded {MAX_AUDIO_BYTES} bytes cap")
-            out.write(chunk)
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        total = 0
+        with dest_tmp.open("wb") as out:
+            while True:
+                chunk = resp.read(65536)
+                if not chunk:
+                    break
+                total += len(chunk)
+                if total > MAX_BYTES:
+                    raise RuntimeError(f"clip exceeds {MAX_BYTES} bytes cap")
+                out.write(chunk)
 
 
 def fetch_clip(
     lcode: str,
     vkey: str,
     vmeta: dict[str, Any],
-    dest_root: Path,
+    sounds_dir: Path,
+    *,
     retries: int = 3,
 ) -> tuple[str, str, str, str]:
-    """Returns (status, lcode, file, message) where status in {'ok','dl','err'}."""
-    lang_dir = dest_root / lcode
-    lang_dir.mkdir(parents=True, exist_ok=True)
-    out = lang_dir / vmeta["file"]
-    expected = vmeta["sha256"]
-    label = f'{vmeta["label"]} — "{vmeta["quote"]}"'
+    """Returns (status, lcode, vkey, detail) where status in {'ok', 'dl', 'err'}."""
+    fname = str(vmeta.get("file") or "")
+    if not fname or "/" in fname or "\\" in fname or fname in (".", ".."):
+        return "err", lcode, vkey, f"unsafe filename: {fname!r}"
 
-    if out.is_file() and sha256_file(out) == expected:
-        return ("ok", lcode, vmeta["file"], label)
+    ldir = sounds_dir / lcode
+    dest = ldir / fname
+    expected = str(vmeta["sha256"]).lower()
+    url = str(vmeta["url"])
 
-    last_err = ""
+    try:
+        ldir.mkdir(parents=True, exist_ok=True)
+        if dest.is_file() and sha256_file(dest) == expected:
+            return "ok", lcode, vkey, vmeta["quote"]
+    except OSError as exc:
+        return "err", lcode, vkey, f"fs error: {exc}"
+
+    last_err = "unknown error"
     for attempt in range(1, retries + 1):
-        fd, tmp_name = tempfile.mkstemp(prefix=f".{vmeta['file']}.", suffix=".tmp", dir=str(lang_dir))
-        os.close(fd)
-        tmp = Path(tmp_name)
+        tmp_path: Path | None = None
         try:
-            download_to_file(vmeta["url"], tmp)
-            actual = sha256_file(tmp)
+            fd, tmp_name = tempfile.mkstemp(prefix=f".{dest.name}.", suffix=".tmp", dir=str(ldir))
+            os.close(fd)
+            tmp_path = Path(tmp_name)
+            download_bytes(url, tmp_path)
+            actual = sha256_file(tmp_path)
             if actual != expected:
-                raise RuntimeError(f"SHA-256 mismatch (got {actual[:12]}, expected {expected[:12]})")
-            os.replace(tmp, out)
-            return ("dl", lcode, vmeta["file"], label)
+                raise RuntimeError(f"SHA-256 mismatch (expected {expected[:12]}..., got {actual[:12]}...)")
+            try:
+                os.chmod(tmp_path, 0o644)
+            except OSError:
+                pass
+            os.replace(tmp_path, dest)
+            return "dl", lcode, vkey, vmeta["quote"]
         except Exception as exc:
             last_err = str(exc)
-            tmp.unlink(missing_ok=True)
+            if tmp_path is not None:
+                try:
+                    tmp_path.unlink(missing_ok=True)
+                except OSError:
+                    pass
             if attempt < retries:
                 time.sleep(0.4 * attempt)
-        finally:
-            tmp.unlink(missing_ok=True)
 
-    return ("err", lcode, vmeta["file"], last_err)
+    return "err", lcode, vkey, last_err
 
 
 def resolve_targets(
-    raw_targets: list[str],
+    raw_args: list[str],
     catalog: dict[str, Any],
+    *,
     include_ready: bool,
-) -> tuple[list[str], bool]:
-    """Returns (language_codes, include_ready_clips)."""
+) -> list[tuple[str, str, dict[str, Any]]]:
     languages = catalog["languages"]
     aliases = catalog.get("aliases", {})
 
-    if not raw_targets:
-        raw_targets = ["babylon"]
+    def norm(tok: str) -> str:
+        t = tok.strip().lower().replace("_", "-")
+        if t in ("babylon", "babel", "random", "вавилон", "--babylon"):
+            return "babylon"
+        if t in ("all", "--all"):
+            return "all"
+        if t in languages:
+            return t
+        if t in aliases and aliases[t] in languages:
+            return aliases[t]
+        prefix = t.split("-", 1)[0]
+        if prefix in languages:
+            return prefix
+        if prefix in aliases and aliases[prefix] in languages:
+            return aliases[prefix]
+        raise SystemExit(f"Unsupported language '{tok}'. Available: babylon, all, {', '.join(languages.keys())}")
 
-    # Check if user explicitly asked for 'all'
-    lowered = [t.strip().lower().replace("_", "-") for t in raw_targets if t.strip()]
-    if "all" in lowered:
-        return list(languages.keys()), True
+    tokens: list[str] = []
+    for a in raw_args:
+        for part in a.split(","):
+            if part.strip():
+                tokens.append(norm(part))
+    if not tokens:
+        tokens = ["babylon"]
 
-    if any(t in BABYLON_TOKENS for t in lowered):
-        # Babylon fetches all languages with authentic completion clips (or all if --include-ready)
-        if include_ready:
-            return list(languages.keys()), True
-        complete_langs = [
-            lcode
-            for lcode, lmeta in languages.items()
-            if any(v.get("event", "complete") == "complete" for v in lmeta["voices"].values())
-        ]
-        return complete_langs, False
+    selected: list[tuple[str, str, dict[str, Any]]] = []
+    seen: set[tuple[str, str]] = set()
 
-    selected: list[str] = []
-    for raw in lowered:
-        resolved = raw if raw in languages else aliases.get(raw)
-        if not resolved or resolved not in languages:
-            prefix = raw.split("-", 1)[0]
-            resolved = prefix if prefix in languages else aliases.get(prefix)
-        if not resolved or resolved not in languages:
-            valid = ", ".join(languages.keys())
-            raise SystemExit(f"Unknown language '{raw}'. Supported: babylon, all, {valid}")
-        if resolved not in selected:
-            selected.append(resolved)
+    def add_lang(lcode: str, allow_ready: bool) -> None:
+        lmeta = languages[lcode]
+        for vkey, vmeta in lmeta["voices"].items():
+            if not allow_ready and vmeta.get("event", "complete") != "complete":
+                continue
+            key = (lcode, vkey)
+            if key not in seen:
+                seen.add(key)
+                selected.append((lcode, vkey, vmeta))
 
-    # If user explicitly asked for a language that only has 'ready' clips (e.g. ko/es/pl), include them
-    return selected, True
+    for tok in tokens:
+        if tok == "all":
+            for lc in languages:
+                add_lang(lc, allow_ready=True)
+        elif tok == "babylon":
+            for lc in languages:
+                add_lang(lc, allow_ready=include_ready)
+        else:
+            add_lang(tok, allow_ready=True)
+
+    return selected
+
+
+def default_sounds_dir() -> Path:
+    base = Path(os.environ.get("XDG_DATA_HOME") or (Path.home() / ".local" / "share")).expanduser()
+    return base / PLUGIN_NAME / "sounds"
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(
-        prog="fetch.py",
-        description="Download & SHA-256 verify Warcraft III voice lines from catalog.json.",
-    )
-    parser.add_argument(
-        "--dest",
-        type=Path,
-        default=default_sounds_dir(),
-        help="Destination directory for cached sounds",
-    )
-    parser.add_argument(
-        "--all",
-        action="store_true",
-        help="Fetch all 10 languages including bonus unit-ready clips",
-    )
-    parser.add_argument(
-        "--include-ready",
-        action="store_true",
-        help="Also fetch unit-ready / order-ack clips alongside completion clips",
-    )
-    parser.add_argument(
-        "--strict",
-        action="store_true",
-        help="Exit non-zero if ANY single clip fails to download or verify",
-    )
-    parser.add_argument(
-        "--quiet",
-        action="store_true",
-        help="Suppress per-file progress output",
-    )
-    parser.add_argument(
-        "targets",
-        nargs="*",
-        help="Language codes (en, ru, zh-cn, de, fr, cs, pt-br, ko, es, pl), 'babylon', or 'all'",
-    )
-    args = parser.parse_args(argv)
+    args = list(sys.argv[1:] if argv is None else argv)
+    quiet = False
+    strict = False
+    include_ready = False
+    dest_dir = default_sounds_dir()
+    pos: list[str] = []
 
-    catalog = json.loads(CATALOG_PATH.read_text(encoding="utf-8"))
-    raw_targets = ["all"] if args.all else list(args.targets)
-    selected_langs, allow_ready = resolve_targets(raw_targets, catalog, args.include_ready)
+    i = 0
+    while i < len(args):
+        a = args[i]
+        if a in ("-q", "--quiet"):
+            quiet = True
+        elif a == "--strict":
+            strict = True
+        elif a == "--include-ready":
+            include_ready = True
+        elif a == "--all":
+            pos.append("all")
+        elif a == "--dest" and i + 1 < len(args):
+            dest_dir = Path(args[i + 1]).expanduser()
+            i += 1
+        elif a in ("-h", "--help"):
+            print("Usage: fetch.py [--quiet] [--strict] [--include-ready] [--dest DIR] [babylon|all|lang1,lang2...]")
+            return 0
+        else:
+            pos.append(a)
+        i += 1
 
-    dest_root: Path = args.dest.expanduser()
-    dest_root.mkdir(parents=True, exist_ok=True)
+    catalog = load_catalog()
+    clips = resolve_targets(pos, catalog, include_ready=include_ready)
+    if not clips:
+        if not quiet:
+            print("No clips matched requested languages.", file=sys.stderr)
+        return 1
 
-    jobs: list[tuple[str, str, dict[str, Any]]] = []
-    for lcode in selected_langs:
-        lmeta = catalog["languages"][lcode]
-        has_complete = any(v.get("event", "complete") == "complete" for v in lmeta["voices"].values())
-        for vkey, vmeta in lmeta["voices"].items():
-            if not allow_ready and has_complete and vmeta.get("event", "complete") != "complete":
-                continue
-            jobs.append((lcode, vkey, vmeta))
-
-    if not args.quiet:
-        print(f"Sound cache: {dest_root}")
-
-    results: list[tuple[str, str, str, str]] = []
-    with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool:
-        futs = [pool.submit(fetch_clip, lc, vk, vm, dest_root) for lc, vk, vm in jobs]
-        for fut in futs:
-            results.append(fut.result())
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    if not quiet:
+        lang_count = len({c[0] for c in clips})
+        print(f"Syncing {len(clips)} Warcraft III clips across {lang_count} language(s) -> {dest_dir}")
 
     ok_count = 0
-    err_count = 0
-    by_lang: dict[str, list[tuple[str, str, str]]] = {}
-    for status, lcode, fname, msg in results:
-        by_lang.setdefault(lcode, []).append((status, fname, msg))
-        if status in ("ok", "dl"):
-            ok_count += 1
-        else:
-            err_count += 1
+    dl_count = 0
+    err_items: list[tuple[str, str, str]] = []
 
-    if not args.quiet:
-        for lcode in selected_langs:
-            if lcode not in by_lang:
-                continue
-            lmeta = catalog["languages"][lcode]
-            print(f"\n[{lcode}] {lmeta['name']} ({lmeta['nativeName']}):")
-            for status, fname, msg in by_lang[lcode]:
-                tag = "[ok]" if status == "ok" else ("[dl]" if status == "dl" else "[warn]")
-                print(f"  {tag:6} {fname:14} ({msg})")
+    with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool:
+        futures = [pool.submit(fetch_clip, lc, vk, vm, dest_dir) for lc, vk, vm in clips]
+        for fut in concurrent.futures.as_completed(futures):
+            status, lc, vk, detail = fut.result()
+            if status == "ok":
+                ok_count += 1
+            elif status == "dl":
+                dl_count += 1
+                if not quiet:
+                    print(f"  [dl] {lc}/{vk}: {detail}")
+            else:
+                err_items.append((lc, vk, detail))
+                if not quiet:
+                    print(f"  [err] {lc}/{vk}: {detail}", file=sys.stderr)
 
-        print(f"\nDone: {ok_count}/{len(jobs)} verified across {len(selected_langs)} language(s).")
-        if err_count:
-            print(f"Warning: {err_count} clip(s) could not be downloaded (partial cache still usable).", file=sys.stderr)
+    verified = ok_count + dl_count
+    if not quiet:
+        print(f"Done: {verified}/{len(clips)} verified ({dl_count} downloaded, {ok_count} cached, {len(err_items)} failed).")
+        if err_items:
+            if verified > 0:
+                print(f"Warning: {len(err_items)} clip(s) could not be fetched (partial cache still usable).", file=sys.stderr)
+            else:
+                print("Error: 0 clips could be fetched or verified. Check network access and retry.", file=sys.stderr)
 
-    if ok_count == 0 or (args.strict and err_count > 0):
+    if verified == 0:
+        return 1
+    if strict and err_items:
         return 1
     return 0
 

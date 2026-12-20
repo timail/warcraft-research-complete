@@ -1,5 +1,11 @@
 sounds/
 .DS_Store
+*.tmp
 *.tmp.*
+*.bak
+*.wrc.bak
 __pycache__/
 *.pyc
+*.pyo
+_site/
+*.zip

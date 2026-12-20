@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Warcraft Research Complete — Babylon Mode Soundboard</title>
-  <meta name="description" content="Spin Babylon Mode: hear authentic Warcraft III completion voice lines in 7+ languages. Native zero-daemon plugin for T3 Code & Antigravity." />
+  <meta name="description" content="Warcraft III 'Research complete' in Babylon Mode — zero-daemon native hooks for T3 Code, OpenCode (open models), Claude Code, Codex, Antigravity &amp; any CLI." />
   <link rel="icon" type="image/svg+xml" href="./logo.svg" />
   <style>
     :root {
@@ -70,9 +70,28 @@
 
     .subtitle {
       margin: 0 auto;
-      max-width: 640px;
+      max-width: 680px;
       color: var(--muted);
       font-size: 1rem;
+    }
+
+    .provider-row {
+      margin: 12px auto 0;
+      display: inline-flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 6px;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .provider-badge {
+      padding: 2px 9px;
+      border-radius: 999px;
+      border: 1px solid rgba(147, 164, 199, 0.22);
+      background: rgba(255, 255, 255, 0.03);
+      color: #cbd5e1;
+      font-weight: 500;
     }
 
     .stage {
@@ -298,36 +317,48 @@
       gap: 8px;
     }
 
-    .lang-chip {
+    .lang-chip-wrap {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
-      padding: 6px 11px;
       border-radius: 10px;
       border: 1px solid var(--border);
       background: var(--panel-2);
-      color: var(--muted);
-      font-size: 0.86rem;
-      cursor: pointer;
-      transition: all 0.14s ease;
+      overflow: hidden;
+      transition: border-color 0.14s ease, background 0.14s ease;
     }
 
-    .lang-chip.active {
+    .lang-chip-wrap.active {
       border-color: var(--gold);
-      color: #fff;
       background: rgba(245, 185, 66, 0.14);
     }
 
-    .lang-chip .solo {
-      font-size: 0.7rem;
-      padding: 1px 5px;
-      border-radius: 5px;
-      background: rgba(255, 255, 255, 0.08);
+    .lang-chip-btn {
+      appearance: none;
+      border: 0;
+      background: transparent;
       color: var(--muted);
-      margin-left: 2px;
+      font-size: 0.86rem;
+      padding: 6px 8px 6px 11px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
     }
 
-    .lang-chip .solo:hover {
+    .lang-chip-wrap.active .lang-chip-btn { color: #fff; }
+
+    .solo-btn {
+      appearance: none;
+      border: 0;
+      border-left: 1px solid rgba(255, 255, 255, 0.08);
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--muted);
+      font-size: 0.7rem;
+      padding: 6px 8px;
+      cursor: pointer;
+    }
+
+    .solo-btn:hover, .solo-btn:focus-visible {
       background: var(--arcane);
       color: #041021;
     }
@@ -336,20 +367,22 @@
       margin-top: 14px;
       display: flex;
       align-items: center;
-      justify-content: space-between;
       gap: 10px;
       background: #060b16;
       border: 1px solid var(--border);
       border-radius: 10px;
-      padding: 12px 14px;
-      overflow-x: auto;
+      padding: 10px 12px;
     }
 
     .cmd-box code {
+      flex: 1;
+      min-width: 0;
+      overflow-x: auto;
       font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 0.85rem;
+      font-size: 0.84rem;
       color: #bae6fd;
       white-space: pre;
+      padding-bottom: 2px;
     }
 
     .copy-btn {
@@ -366,6 +399,25 @@
     }
 
     .copy-btn:hover { background: rgba(245, 185, 66, 0.25); }
+
+    .cli-drawer {
+      margin-top: 12px;
+      border-top: 1px solid rgba(255, 255, 255, 0.06);
+      padding-top: 10px;
+    }
+
+    .cli-drawer pre {
+      margin: 10px 0 0;
+      padding: 10px 12px;
+      background: #060b16;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      overflow-x: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.8rem;
+      color: #cbd5e1;
+      line-height: 1.55;
+    }
 
     .grid {
       display: grid;
@@ -464,17 +516,25 @@
 <body>
   <div class="wrap">
     <header>
-      <img class="logo" src="./logo.svg" alt="Warcraft Research Complete" />
+      <img class="logo" src="./logo.svg" onerror="this.onerror=null;this.src='../assets/logo.svg';" alt="Warcraft Research Complete" />
       <h1>Warcraft Research Complete</h1>
       <p class="subtitle">
-        <strong>Babylon Mode by default</strong> for <strong>T3 Code</strong> &amp; <strong>Google Antigravity</strong> —
-        every finished agent turn plays an authentic Warcraft III completion voice line in a different random language.
+        <strong>Babylon Mode by default</strong> — zero-daemon native hooks playing authentic Warcraft III completion
+        voice lines in a different random language every turn.
       </p>
+      <div class="provider-row" aria-label="Supported coding agents">
+        <span class="provider-badge">T3 Code</span>
+        <span class="provider-badge">OpenCode (Open Models)</span>
+        <span class="provider-badge">Claude Code</span>
+        <span class="provider-badge">Codex</span>
+        <span class="provider-badge">Antigravity</span>
+        <span class="provider-badge">Any CLI</span>
+      </div>
     </header>
 
     <section class="stage" id="stage">
       <button class="spin-btn" id="spinBtn" type="button">
-        <span>🎲</span>
+        <span aria-hidden="true">🎲</span>
         <span>SPIN BABYLON MODE</span>
       </button>
       <div class="spin-hint">Press <span class="kbd">Space</span> or tap to roll a different language every time (never repeats twice in a row)</div>
@@ -483,12 +543,12 @@
         <div class="np-meta" id="npMeta">
           <span class="pill gold">7 authentic completion languages · 30 clips</span>
         </div>
-        <div class="np-quote" id="npQuote">Tap Spin to hear Babylon Mode</div>
-        <div class="np-trans" id="npTrans">Zero background daemons · ~45 ms native Antigravity Stop hook</div>
+        <div class="np-quote" id="npQuote" aria-live="polite">Tap Spin to hear Babylon Mode</div>
+        <div class="np-trans" id="npTrans">Zero background daemons · ~45 ms native hooks across coding agents</div>
         <div class="bars" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
       </div>
 
-      <div class="err-banner" id="errBanner"></div>
+      <div class="err-banner" id="errBanner" role="alert"></div>
 
       <div class="controls-row">
         <label class="vol-wrap">
@@ -512,9 +572,28 @@
       </div>
       <div class="pool-chips" id="poolChips"></div>
       <div class="cmd-box">
-        <code id="installCmd">git clone https://github.com/timail/warcraft-research-complete.git &amp;&amp; cd warcraft-research-complete &amp;&amp; ./scripts/install-t3.sh --mute-t3</code>
+        <code id="installCmd">git clone https://github.com/timail/warcraft-research-complete.git &amp;&amp; cd warcraft-research-complete &amp;&amp; ./scripts/install.sh</code>
         <button class="copy-btn" id="copyBtn" type="button">Copy</button>
       </div>
+      <details class="cli-drawer">
+        <summary>Provider flags, T3 chime mute, Antigravity URL install &amp; universal CLI</summary>
+        <pre id="cliDrawerPre"># Auto-detect all installed providers &amp; safely mute T3 built-in chime:
+./scripts/install.sh --mute-t3
+
+# Wire a single provider only (OpenCode / Claude Code / Codex / Antigravity):
+./scripts/install.sh --only opencode
+./scripts/install.sh --only claude
+./scripts/install.sh --only codex
+
+# Standalone Antigravity CLI/App via GitHub URL:
+agy plugin install https://github.com/timail/warcraft-research-complete
+
+# Universal CLI trigger (Pi, Cursor, Gemini CLI, zsh, scripts):
+warcraft-sound play
+
+# Sync newly added providers later or run diagnostics:
+warcraft-sound sync &amp;&amp; warcraft-sound doctor</pre>
+      </details>
     </section>
 
     <section class="section">
@@ -539,7 +618,7 @@
         <a href="https://github.com/timail/warcraft-research-complete/blob/main/docs/README.ru.md" target="_blank" rel="noopener">Русский</a> ·
         <a href="https://github.com/timail/warcraft-research-complete/blob/main/docs/README.zh-cn.md" target="_blank" rel="noopener">简体中文</a>
       </p>
-      <p>Audio is streamed directly in-browser via Web Audio API from SHA-256 pinned community archives. Warcraft III audio assets are &copy; Blizzard Entertainment.</p>
+      <p>Audio is streamed directly in-browser via Web Audio API from commit-pinned community archives (SHA-256 verified by the local installer). Warcraft III audio assets are &copy; Blizzard Entertainment.</p>
     </footer>
   </div>
 
@@ -548,6 +627,7 @@
       catalog: null,
       audioCtx: null,
       currentSource: null,
+      playToken: 0,
       bufferCache: new Map(),
       activePool: new Set(),
       completeLangs: [],
@@ -557,6 +637,13 @@
     };
 
     const $ = (id) => document.getElementById(id);
+
+    function el(tag, className, text) {
+      const node = document.createElement(tag);
+      if (className) node.className = className;
+      if (text !== undefined && text !== null) node.textContent = String(text);
+      return node;
+    }
 
     function ensureAudioCtx() {
       if (!state.audioCtx) {
@@ -580,24 +667,33 @@
       return decoded;
     }
 
+    function findVoiceButton(lcode, vkey) {
+      for (const b of document.querySelectorAll(".voice-btn")) {
+        if (b.dataset.lang === lcode && b.dataset.voice === vkey) return b;
+      }
+      return null;
+    }
+
     async function playVoice(lcode, vkey, btnEl = null) {
       const lmeta = state.catalog.languages[lcode];
       const vmeta = lmeta.voices[vkey];
       const stage = $("stage");
+      const token = ++state.playToken;
       $("errBanner").textContent = "";
 
       document.querySelectorAll(".voice-btn.active").forEach((b) => b.classList.remove("active"));
       if (btnEl) btnEl.classList.add("active");
 
       const tierLabel = vmeta.tier === "research" ? "Research Complete" : (vmeta.tier === "work" ? "Work Complete" : "Unit Ready");
-      $("npMeta").innerHTML = `
-        <span class="pill gold">${lmeta.flag || ""} ${lmeta.name} (${lcode})</span>
-        <span class="pill blue">${vmeta.label}</span>
-        <span class="pill">${tierLabel}</span>
-      `;
-      $("npQuote").textContent = `“${vmeta.quote}”`;
+      const npMeta = $("npMeta");
+      npMeta.replaceChildren(
+        el("span", "pill gold", `${lmeta.flag || ""} ${lmeta.name} (${lcode})`.trim()),
+        el("span", "pill blue", vmeta.label),
+        el("span", "pill", tierLabel),
+      );
+      $("npQuote").textContent = `\u201C${vmeta.quote}\u201D`;
       $("npTrans").textContent = vmeta.translation && vmeta.translation !== vmeta.quote
-        ? `“${vmeta.translation}”`
+        ? `\u201C${vmeta.translation}\u201D`
         : "Authentic Warcraft III dub";
 
       try {
@@ -608,6 +704,7 @@
         }
         stage.classList.add("playing");
         const buf = await decodeUrl(vmeta.url);
+        if (token !== state.playToken) return;
         const src = ctx.createBufferSource();
         const gain = ctx.createGain();
         gain.gain.value = state.volume;
@@ -623,12 +720,12 @@
         state.currentSource = src;
         src.start(0);
 
-        state.history.unshift(`${lmeta.flag || ""} ${lcode}/${vkey}`);
+        state.history.unshift(`${lmeta.flag || ""} ${lcode}/${vkey}`.trim());
         state.history = state.history.slice(0, 6);
-        $("history").innerHTML = state.history
-          .map((item) => `<span class="hist-chip">${item}</span>`)
-          .join("");
+        const histEl = $("history");
+        histEl.replaceChildren(...state.history.map((item) => el("span", "hist-chip", item)));
       } catch (err) {
+        if (token !== state.playToken) return;
         stage.classList.remove("playing");
         $("errBanner").textContent = `Could not stream clip (${err.message}). Try another voice or check network access to GitHub.`;
       }
@@ -652,8 +749,7 @@
       const entries = completeEntries.length > 0 ? completeEntries : Object.entries(lmeta.voices);
       const [vkey] = entries[Math.floor(Math.random() * entries.length)];
 
-      const btn = document.querySelector(`.voice-btn[data-lang="${chosenLang}"][data-voice="${vkey}"]`);
-      playVoice(chosenLang, vkey, btn);
+      playVoice(chosenLang, vkey, findVoiceButton(chosenLang, vkey));
     }
 
     function updateInstallCmd() {
@@ -671,21 +767,44 @@
         flag = ` --langs ${selected.join(",")}`;
       }
       $("installCmd").textContent =
-        `git clone https://github.com/timail/warcraft-research-complete.git && cd warcraft-research-complete && ./scripts/install-t3.sh${flag} --mute-t3`;
+        `git clone https://github.com/timail/warcraft-research-complete.git && cd warcraft-research-complete && ./scripts/install.sh${flag}`;
+      $("cliDrawerPre").textContent = [
+        "# Auto-detect all installed providers & safely mute T3 built-in chime:",
+        `./scripts/install.sh${flag} --mute-t3`,
+        "",
+        "# Wire a single provider only (OpenCode / Claude Code / Codex / Antigravity):",
+        `./scripts/install.sh --only opencode${flag}`,
+        `./scripts/install.sh --only claude${flag}`,
+        `./scripts/install.sh --only codex${flag}`,
+        "",
+        "# Standalone Antigravity CLI/App via GitHub URL:",
+        "agy plugin install https://github.com/timail/warcraft-research-complete",
+        "",
+        "# Universal CLI trigger (Pi, Cursor, Gemini CLI, zsh, scripts):",
+        "warcraft-sound play",
+        "",
+        "# Sync newly added providers later or run diagnostics:",
+        "warcraft-sound sync && warcraft-sound doctor",
+      ].join("\n");
     }
 
     function renderPoolChips() {
       const wrap = $("poolChips");
-      wrap.innerHTML = "";
+      const nodes = [];
       for (const lcode of state.completeLangs) {
         const lmeta = state.catalog.languages[lcode];
-        const chip = document.createElement("div");
-        chip.className = "lang-chip" + (state.activePool.has(lcode) ? " active" : "");
-        chip.innerHTML = `<span>${lmeta.flag || ""}</span><span>${lmeta.nativeName}</span><span class="solo" title="Use only ${lmeta.name}">solo</span>`;
-        chip.addEventListener("click", (e) => {
-          if (e.target.classList.contains("solo")) {
-            state.activePool = new Set([lcode]);
-          } else if (state.activePool.has(lcode)) {
+        const isActive = state.activePool.has(lcode);
+        const box = el("div", "lang-chip-wrap" + (isActive ? " active" : ""));
+
+        const toggleBtn = el("button", "lang-chip-btn");
+        toggleBtn.type = "button";
+        toggleBtn.setAttribute("aria-pressed", String(isActive));
+        toggleBtn.append(
+          el("span", "", lmeta.flag || ""),
+          el("span", "", lmeta.nativeName),
+        );
+        toggleBtn.addEventListener("click", () => {
+          if (state.activePool.has(lcode)) {
             if (state.activePool.size > 1) state.activePool.delete(lcode);
           } else {
             state.activePool.add(lcode);
@@ -693,68 +812,98 @@
           renderPoolChips();
           updateInstallCmd();
         });
-        wrap.appendChild(chip);
+
+        const soloBtn = el("button", "solo-btn", "solo");
+        soloBtn.type = "button";
+        soloBtn.setAttribute("title", `Use only ${lmeta.name}`);
+        soloBtn.setAttribute("aria-label", `Use only ${lmeta.name}`);
+        soloBtn.addEventListener("click", () => {
+          state.activePool = new Set([lcode]);
+          renderPoolChips();
+          updateInstallCmd();
+        });
+
+        box.append(toggleBtn, soloBtn);
+        nodes.push(box);
       }
+      wrap.replaceChildren(...nodes);
+    }
+
+    function buildVoiceButton(lcode, vkey, vmeta, badgeText, subText) {
+      const btn = el("button", "voice-btn");
+      btn.type = "button";
+      btn.dataset.lang = lcode;
+      btn.dataset.voice = vkey;
+
+      const top = el("div", "v-top");
+      top.append(el("span", "", vmeta.label), el("span", "", badgeText));
+      btn.append(top, el("div", "v-quote", vmeta.quote), el("div", "v-sub", subText));
+      btn.addEventListener("click", () => playVoice(lcode, vkey, btn));
+      return btn;
     }
 
     function renderGrids() {
       const completeWrap = $("completeGrid");
       const readyWrap = $("readyGrid");
-      completeWrap.innerHTML = "";
-      readyWrap.innerHTML = "";
+      const completeNodes = [];
+      const readyNodes = [];
 
       for (const [lcode, lmeta] of Object.entries(state.catalog.languages)) {
         const comp = Object.entries(lmeta.voices).filter(([, v]) => (v.event || "complete") === "complete");
         const rdy = Object.entries(lmeta.voices).filter(([, v]) => v.event === "ready");
 
         if (comp.length > 0) {
-          const group = document.createElement("div");
-          group.className = "lang-group";
-          group.innerHTML = `<div class="lang-title"><span>${lmeta.flag || ""}</span><span>${lmeta.name} (${lmeta.nativeName})</span></div>`;
-          const grid = document.createElement("div");
-          grid.className = "grid";
+          const group = el("div", "lang-group");
+          const title = el("div", "lang-title");
+          title.append(el("span", "", lmeta.flag || ""), el("span", "", `${lmeta.name} (${lmeta.nativeName})`));
+          const grid = el("div", "grid");
           for (const [vkey, vmeta] of comp) {
-            const btn = document.createElement("button");
-            btn.type = "button";
-            btn.className = "voice-btn";
-            btn.dataset.lang = lcode;
-            btn.dataset.voice = vkey;
-            btn.innerHTML = `
-              <div class="v-top"><span>${vmeta.label}</span><span>${vmeta.tier === "research" ? "Research" : "Work"}</span></div>
-              <div class="v-quote">${vmeta.quote}</div>
-              <div class="v-sub">${vmeta.translation !== vmeta.quote ? vmeta.translation : vkey}</div>
-            `;
-            btn.addEventListener("click", () => playVoice(lcode, vkey, btn));
-            grid.appendChild(btn);
+            grid.appendChild(
+              buildVoiceButton(
+                lcode,
+                vkey,
+                vmeta,
+                vmeta.tier === "research" ? "Research" : "Work",
+                vmeta.translation !== vmeta.quote ? vmeta.translation : vkey,
+              ),
+            );
           }
-          group.appendChild(grid);
-          completeWrap.appendChild(group);
+          group.append(title, grid);
+          completeNodes.push(group);
         }
 
         if (rdy.length > 0) {
-          const group = document.createElement("div");
-          group.className = "lang-group";
-          group.innerHTML = `<div class="lang-title"><span>${lmeta.flag || ""}</span><span>${lmeta.name} (${lmeta.nativeName})</span></div>`;
-          const grid = document.createElement("div");
-          grid.className = "grid";
+          const group = el("div", "lang-group");
+          const title = el("div", "lang-title");
+          title.append(el("span", "", lmeta.flag || ""), el("span", "", `${lmeta.name} (${lmeta.nativeName})`));
+          const grid = el("div", "grid");
           for (const [vkey, vmeta] of rdy) {
-            const btn = document.createElement("button");
-            btn.type = "button";
-            btn.className = "voice-btn";
-            btn.dataset.lang = lcode;
-            btn.dataset.voice = vkey;
-            btn.innerHTML = `
-              <div class="v-top"><span>${vmeta.label}</span><span>Ready</span></div>
-              <div class="v-quote">${vmeta.quote}</div>
-              <div class="v-sub">${vmeta.translation}</div>
-            `;
-            btn.addEventListener("click", () => playVoice(lcode, vkey, btn));
-            grid.appendChild(btn);
+            grid.appendChild(buildVoiceButton(lcode, vkey, vmeta, "Ready", vmeta.translation));
           }
-          group.appendChild(grid);
-          readyWrap.appendChild(group);
+          group.append(title, grid);
+          readyNodes.push(group);
         }
       }
+
+      completeWrap.replaceChildren(...completeNodes);
+      readyWrap.replaceChildren(...readyNodes);
+    }
+
+    async function copyText(text) {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+        await navigator.clipboard.writeText(text);
+        return;
+      }
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand("copy");
+      document.body.removeChild(ta);
+      if (!ok) throw new Error("Clipboard copy unavailable");
     }
 
     async function init() {
@@ -774,10 +923,12 @@
 
     $("spinBtn").addEventListener("click", spinBabylon);
     window.addEventListener("keydown", (e) => {
-      if (e.code === "Space" && e.target === document.body) {
-        e.preventDefault();
-        spinBabylon();
-      }
+      if (e.code !== "Space" || e.repeat) return;
+      const tag = e.target && e.target.tagName ? e.target.tagName.toUpperCase() : "";
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || tag === "SUMMARY" || tag === "A") return;
+      if (tag === "BUTTON" && e.target !== $("spinBtn")) return;
+      e.preventDefault();
+      spinBabylon();
     });
 
     $("volSlider").addEventListener("input", (e) => {
@@ -798,15 +949,19 @@
     });
 
     $("copyBtn").addEventListener("click", async () => {
+      const btn = $("copyBtn");
       try {
-        await navigator.clipboard.writeText($("installCmd").textContent);
-        $("copyBtn").textContent = "Copied!";
-        setTimeout(() => { $("copyBtn").textContent = "Copy"; }, 1400);
-      } catch (_) {}
+        await copyText($("installCmd").textContent);
+        btn.textContent = "Copied!";
+        setTimeout(() => { btn.textContent = "Copy"; }, 1400);
+      } catch (_) {
+        btn.textContent = "Copy failed";
+        setTimeout(() => { btn.textContent = "Copy"; }, 1800);
+      }
     });
 
     init().catch((err) => {
-      $("completeGrid").textContent = `Failed to load catalog.json: ${err.message}`;
+      $("completeGrid").textContent = `Failed to load catalog: ${err.message}`;
     });
   </script>
 </body>
