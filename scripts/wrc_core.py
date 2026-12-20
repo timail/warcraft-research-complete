@@ -562,9 +562,13 @@ def trigger_background_fetch(lang: str, cfg: dict[str, Any] | None = None) -> No
 
 
 def sanitized_linux_env() -> dict[str, str]:
-    """Ensure C locale (fixes pw-play decimal comma bug) and strip T3 AppImage LD_LIBRARY_PATH."""
+    """Ensure C locale (fixes pw-play decimal comma bug), default XDG_RUNTIME_DIR, and strip AppImage LD_LIBRARY_PATH."""
     env = dict(os.environ)
     env["LC_ALL"] = "C"
+    if not env.get("XDG_RUNTIME_DIR") and hasattr(os, "getuid"):
+        candidate = f"/run/user/{os.getuid()}"
+        if os.path.isdir(candidate):
+            env["XDG_RUNTIME_DIR"] = candidate
     ld = env.get("LD_LIBRARY_PATH")
     if ld:
         cleaned = [
@@ -587,7 +591,7 @@ def detect_audio_player() -> str | None:
             return "/usr/bin/afplay"
         return shutil.which("afplay")
     if system == "Linux":
-        for tool in ("pw-play", "paplay", "ffplay", "mpv", "mpg123", "aplay"):
+        for tool in ("pw-play", "paplay", "ffplay", "mpv", "aplay"):
             if found := shutil.which(tool):
                 return found
         if os.environ.get("WSL_DISTRO_NAME") and shutil.which("powershell.exe") and shutil.which("wslpath"):
@@ -601,7 +605,8 @@ def detect_audio_player() -> str | None:
 def detect_linux_mp3_player() -> str | None:
     if platform.system() != "Linux":
         return detect_audio_player()
-    for tool in ("ffplay", "mpv", "mpg123", "pw-play"):
+    # pw-play relies on libsndfile >= 1.1 for MP3 (missing on Ubuntu 22.04), so prefer dedicated MP3 decoders
+    for tool in ("ffplay", "mpv", "mpg123"):
         if found := shutil.which(tool):
             return found
     if os.environ.get("WSL_DISTRO_NAME") and shutil.which("powershell.exe") and shutil.which("wslpath"):
@@ -657,6 +662,10 @@ def play_detached(sound_path: Path, volume: float) -> bool:
                 return False
             env = dict(os.environ)
             env["WRC_SOUND_PATH"] = win_path
+            wslenv_parts = [p for p in env.get("WSLENV", "").split(":") if p]
+            if not any(p == "WRC_SOUND_PATH" or p.startswith("WRC_SOUND_PATH/") for p in wslenv_parts):
+                wslenv_parts.append("WRC_SOUND_PATH")
+            env["WSLENV"] = ":".join(wslenv_parts)
             script = (
                 "Add-Type -AssemblyName presentationCore; "
                 "$p = New-Object System.Windows.Media.MediaPlayer; "
@@ -805,7 +814,17 @@ def run_cli_test(args: list[str], catalog: dict[str, Any]) -> int:
         if resolved is not None:
             lang_override = resolved
         else:
-            faction_override = args[0].strip().lower()
+            all_voices = {"random"}
+            for lmeta in catalog.get("languages", {}).values():
+                all_voices.update(lmeta.get("voices", {}).keys())
+            cand = args[0].strip().lower()
+            if cand not in all_voices:
+                print(
+                    f"Unknown language or voice '{args[0]}'. Run `warcraft-sound list` to see valid options.",
+                    file=sys.stderr,
+                )
+                return 1
+            faction_override = cand
     elif len(args) >= 2:
         resolved = normalize_lang(args[0], catalog, strict=True)
         if resolved is None:

@@ -431,7 +431,7 @@ def install_cli_shim(app_dir: Path, python_bin: str, *, dry_run: bool = False) -
     cli_py = app_dir / "scripts" / "wrc_cli.py"
     content = (
         "#!/bin/sh\n"
-        'PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"\n'
+        'PATH="/opt/homebrew/bin:/usr/local/bin:$HOME/.bun/bin:$PATH"\n'
         "export PATH\n"
         f"PY={shlex.quote(python_bin)}\n"
         '[ -x "$PY" ] || PY="python3"\n'
@@ -893,6 +893,7 @@ def _configure_initial_audio(
     lang_arg: str,
     langs_arg: str,
     faction: str,
+    explicit_lang: bool,
     explicit_audio: bool,
     skip_fetch: bool,
     dry_run: bool,
@@ -903,7 +904,22 @@ def _configure_initial_audio(
         return True
 
     if dry_run:
-        print(f"  [dry-run] Would configure audio (lang={lang_arg}, langs={langs_arg or 'default'}, faction={faction or 'default'})")
+        if cfg_exists and not explicit_lang and faction:
+            print(f"  [dry-run] Would update voice only (faction={faction})")
+        else:
+            print(f"  [dry-run] Would configure audio (lang={lang_arg}, langs={langs_arg or 'default'}, faction={faction or 'default'})")
+        return True
+
+    # If config.json already exists and only --faction was passed, update ONLY faction without resetting language!
+    if cfg_exists and not explicit_lang and faction:
+        try:
+            data = core.read_existing_config_strict()
+        except Exception as exc:
+            print(f"  [err] Invalid config at {core.xdg_config_path()}: {exc}", file=sys.stderr)
+            return False
+        data["faction"] = faction.strip().lower()
+        core.save_config(data)
+        print(f"  Configured voice: {faction}")
         return True
 
     if skip_fetch:
@@ -960,6 +976,7 @@ def _configure_initial_audio(
                     lang_arg=lang_arg,
                     langs_arg=langs_arg,
                     faction=faction,
+                    explicit_lang=True,
                     explicit_audio=True,
                     skip_fetch=True,
                     dry_run=False,
@@ -969,19 +986,22 @@ def _configure_initial_audio(
             low = lang_arg.strip().lower()
             if low == "all":
                 r1 = subprocess.run([sys.executable, str(fetch_py), "--all"])
-                r2 = subprocess.run([sys.executable, str(cli_py), "include-ready", "on"], stdout=subprocess.DEVNULL)
-                r3 = subprocess.run([sys.executable, str(cli_py), "babylon"], stdout=subprocess.DEVNULL)
-                if r1.returncode != 0 or r2.returncode != 0 or r3.returncode != 0:
+                if r1.returncode != 0:
                     print("  [warn] Audio download incomplete (offline?); saving config anyway.", file=sys.stderr)
                     return _configure_initial_audio(
                         src_root,
                         lang_arg=lang_arg,
                         langs_arg="",
                         faction=faction,
+                        explicit_lang=True,
                         explicit_audio=True,
                         skip_fetch=True,
                         dry_run=False,
                     )
+                r2 = subprocess.run([sys.executable, str(cli_py), "include-ready", "on"], stdout=subprocess.DEVNULL)
+                r3 = subprocess.run([sys.executable, str(cli_py), "babylon"], stdout=subprocess.DEVNULL)
+                if r2.returncode != 0 or r3.returncode != 0:
+                    return False
                 print("  Configured mode: babylon (all clips downloaded + includeReady enabled)")
             elif low in core.BABYLON_ALIASES:
                 res = subprocess.run([sys.executable, str(cli_py), "babylon"], stdout=subprocess.DEVNULL)
@@ -992,6 +1012,7 @@ def _configure_initial_audio(
                         lang_arg="babylon",
                         langs_arg="",
                         faction=faction,
+                        explicit_lang=True,
                         explicit_audio=True,
                         skip_fetch=True,
                         dry_run=False,
@@ -1006,6 +1027,7 @@ def _configure_initial_audio(
                         lang_arg=low,
                         langs_arg="",
                         faction=faction,
+                        explicit_lang=True,
                         explicit_audio=True,
                         skip_fetch=True,
                         dry_run=False,
@@ -1050,6 +1072,7 @@ def run_install_or_sync(
     quiet: bool = False,
     dry_run: bool = False,
     configure_audio: bool = True,
+    explicit_lang: bool = False,
     explicit_audio: bool = False,
     skip_fetch: bool = False,
     lang_arg: str = "babylon",
@@ -1071,6 +1094,7 @@ def run_install_or_sync(
             lang_arg=lang_arg,
             langs_arg=langs_arg,
             faction=faction,
+            explicit_lang=explicit_lang,
             explicit_audio=explicit_audio,
             skip_fetch=skip_fetch,
             dry_run=dry_run,
@@ -1079,7 +1103,7 @@ def run_install_or_sync(
             return 1
 
     if workspace_dir:
-        ws_dest = Path(workspace_dir).expanduser() / ".agents" / "plugins" / PLUGIN_NAME
+        ws_dest = Path(workspace_dir).expanduser().resolve() / ".agents" / "plugins" / PLUGIN_NAME
         status = copy_tree_atomic(src_root, ws_dest, include_adapters=True, dry_run=dry_run)
         rewrite_installed_agy_hooks(ws_dest, python_bin, ws_dest / "scripts" / "play-sound.py", dry_run=dry_run)
         log(f"  ✓ workspace  -> {ws_dest} ({status})")
@@ -1094,7 +1118,7 @@ def run_install_or_sync(
         oc_template = src_root / "adapters" / "opencode" / f"{PLUGIN_NAME}.js"
     shim_path = install_cli_shim(app_dir, python_bin, dry_run=dry_run)
     log(f"  ✓ core app   -> {app_dir} ({app_status})")
-    log(f"  ✓ CLI shim   -> {shim_path} (python={python_bin})")
+    log(f"  ✓ CLI shim   -> {shim_path} ({'dry-run' if dry_run else f'python={python_bin}'})")
 
     hooked_targets: set[str] = set()
     had_error = False
@@ -1217,7 +1241,7 @@ def run_install_or_sync(
 
     if not dry_run:
         log("")
-        log("Ready! Restart T3 Code / OpenCode (or open a new session) to activate Babylon Mode.")
+        log("Ready! Restart T3 Code / OpenCode (or open a new session) to activate Warcraft alerts.")
         if not quiet:
             test_script = play_script if play_script.is_file() else (src_root / "scripts" / "play-sound.py")
             subprocess.run([python_bin, str(test_script), "--test"], check=False)
@@ -1307,6 +1331,8 @@ def run_uninstall(
         print("  Tip: To re-enable T3 Code's built-in chime, run --restore-t3 or change Settings -> General -> Thread notifications.")
 
     print("Uninstall complete. Start a new thread/session for changes to take effect.")
+    if remove_core:
+        print(f"  Note: Kept user config ({core.xdg_config_path()}) and audio cache ({core.xdg_sounds_dir()}); delete manually for a full purge.")
     return 0
 
 
@@ -1510,6 +1536,7 @@ def run_doctor(*, fix: bool = False) -> int:
     else:
         src = core.PLUGIN_ROOT
 
+    fetch_rc = 0
     if ctx["active_have"] < ctx["active_total"] and ctx["cfg_valid"]:
         fetch_py = src / "scripts" / "fetch.py"
         if fetch_py.is_file():
@@ -1527,7 +1554,7 @@ def run_doctor(*, fix: bool = False) -> int:
                     cmd.append("babylon")
             else:
                 cmd.extend(["--include-ready", active_lang])
-            subprocess.run(cmd, check=False)
+            fetch_rc = subprocess.run(cmd, check=False).returncode
 
     sync_rc = run_install_or_sync(
         src,
@@ -1537,7 +1564,7 @@ def run_doctor(*, fix: bool = False) -> int:
         quiet=True,
     )
     remaining, _ = _evaluate_doctor_checks(verbose=False)
-    return 0 if (sync_rc == 0 and remaining == 0) else 1
+    return 0 if (fetch_rc == 0 and sync_rc == 0 and remaining == 0) else 1
 
 
 def usage() -> str:
@@ -1605,6 +1632,7 @@ def main(argv: list[str] | None = None, *, uninstall_mode: bool = False) -> int:
     quiet = False
     dry_run = False
     skip_fetch = False
+    explicit_lang = False
     explicit_audio = False
     lang_arg = "babylon"
     langs_arg = ""
@@ -1665,10 +1693,12 @@ def main(argv: list[str] | None = None, *, uninstall_mode: bool = False) -> int:
             elif tok in ("--babylon", "--babel", "--вавилон"):
                 lang_arg = "babylon"
                 langs_arg = ""
+                explicit_lang = True
                 explicit_audio = True
                 i += 1
             elif tok == "--langs":
                 langs_arg = _require_value(args, i, "--langs")
+                explicit_lang = True
                 explicit_audio = True
                 i += 2
             elif tok.startswith("--langs="):
@@ -1676,11 +1706,13 @@ def main(argv: list[str] | None = None, *, uninstall_mode: bool = False) -> int:
                 if not val:
                     raise ValueError("Missing value for --langs")
                 langs_arg = val
+                explicit_lang = True
                 explicit_audio = True
                 i += 1
             elif tok in ("--lang", "--language"):
                 lang_arg = _require_value(args, i, tok)
                 langs_arg = ""
+                explicit_lang = True
                 explicit_audio = True
                 i += 2
             elif tok.startswith("--lang=") or tok.startswith("--language="):
@@ -1689,6 +1721,7 @@ def main(argv: list[str] | None = None, *, uninstall_mode: bool = False) -> int:
                     raise ValueError(f"Missing value for {tok.split('=', 1)[0]}")
                 lang_arg = val
                 langs_arg = ""
+                explicit_lang = True
                 explicit_audio = True
                 i += 1
             elif tok in ("--faction", "--voice"):
@@ -1739,6 +1772,14 @@ def main(argv: list[str] | None = None, *, uninstall_mode: bool = False) -> int:
     selected, explicit = _resolve_requested_targets(explicit_flags, only_targets, skip_targets, cli_only)
 
     if uninstall:
+        if cli_only:
+            return run_uninstall(
+                selected=set(),
+                remove_core=True,
+                workspace_dir="",
+                restore_t3=restore_t3,
+                dry_run=dry_run,
+            )
         remove_core = not (explicit_flags or only_targets or skip_targets) and not workspace_dir
         return run_uninstall(
             selected=selected if (explicit_flags or only_targets) else set(ALL_TARGETS) - skip_targets,
@@ -1757,6 +1798,7 @@ def main(argv: list[str] | None = None, *, uninstall_mode: bool = False) -> int:
         quiet=quiet,
         dry_run=dry_run,
         configure_audio=True,
+        explicit_lang=explicit_lang,
         explicit_audio=explicit_audio,
         skip_fetch=skip_fetch,
         lang_arg=lang_arg,

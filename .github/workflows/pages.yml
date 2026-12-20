@@ -7,6 +7,7 @@ on:
       - "docs/index.html"
       - "scripts/catalog.json"
       - "assets/logo.svg"
+      - "assets/og-card.png"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 
@@ -34,6 +35,7 @@ jobs:
           cp docs/index.html _site/index.html
           cp scripts/catalog.json _site/catalog.json
           cp assets/logo.svg _site/logo.svg
+          cp assets/og-card.png _site/og-card.png
 
       - name: Configure Pages
         uses: actions/configure-pages@v5

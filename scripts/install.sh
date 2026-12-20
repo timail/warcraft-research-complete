@@ -16,7 +16,7 @@ resolve_script_dir() {
 }
 
 SCRIPT_DIR="$(resolve_script_dir "$0")"
-PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
+PATH="/opt/homebrew/bin:/usr/local/bin:$HOME/.bun/bin:$PATH"
 export PATH
 
 find_python3() {

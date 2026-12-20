@@ -16,7 +16,10 @@ function remember(id, patch) {
     if (typeof patch.title === "string") next.title = patch.title;
     if (patch.deleted !== undefined) next.deleted = patch.deleted;
   }
-  if (sessions.size >= MAX_TRACKED && !sessions.has(id)) {
+  // True LRU: refresh existing key position so long-lived sessions aren't evicted by short helper sessions
+  if (sessions.has(id)) {
+    sessions.delete(id);
+  } else if (sessions.size >= MAX_TRACKED) {
     const oldest = sessions.keys().next().value;
     if (oldest !== undefined) sessions.delete(oldest);
   }
@@ -57,11 +60,15 @@ async function handleCompletion(sessionID, fetchMeta) {
       meta = sessions.get(sessionID);
     }
   }
-  if (!meta) return;
-  if (meta.deleted && typeof meta.title !== "string") return;
-  const title = typeof meta.title === "string" ? meta.title : "";
-  if (title.startsWith("T3 Code ")) return;
-  spawnPlay(PYTHON_BIN, Boolean(meta.parentID));
+  if (meta) {
+    const title = typeof meta.title === "string" ? meta.title : "";
+    if (title.startsWith("T3 Code ")) return;
+    if (meta.deleted && !title) return;
+    spawnPlay(PYTHON_BIN, Boolean(meta.parentID));
+    return;
+  }
+  // Pre-existing standalone session before plugin load when session.get is unavailable: fail open
+  spawnPlay(PYTHON_BIN, false);
 }
 
 export default {

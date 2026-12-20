@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <a href="https://timail.github.io/warcraft-research-complete/"><strong>🎲 Try the Interactive Babylon Soundboard (hear it in 2 seconds!)</strong></a>
+  <a href="https://timail.github.io/warcraft-research-complete/"><img src="https://img.shields.io/badge/%F0%9F%8E%B2_Try_Babylon_Soundboard_(2_sec)-f5b942?style=for-the-badge&amp;logoColor=080d1a" alt="Try Interactive Babylon Soundboard" /></a>
 </p>
 
 <p align="center">
@@ -44,8 +44,21 @@ cd warcraft-research-complete
 ./scripts/install.sh --mute-t3
 ```
 
-Start a new session or thread — **Tower of Babel unlocked.**
-Once installed, manage everything from anywhere via `warcraft-sound` (you can delete the cloned folder):
+Start a new session or thread — **Tower of Babel unlocked.** *(Make sure `~/.local/bin` is on your `PATH` to run `warcraft-sound` from anywhere; you can delete the cloned folder.)*
+
+---
+
+## Supported Providers (Zero Background Daemons)
+
+| Provider | Scope | Native Hook |
+| :--- | :--- | :--- |
+| **OpenCode** *(Ollama, DeepSeek, Qwen, GLM)* | T3 Code & CLI | Dual v1/v2 plugin (`plugins/`) |
+| **Claude Code** | T3 Code & CLI | `Stop` (`~/.claude/settings.json`) |
+| **Codex** | T3 Code & CLI | `Stop` (`~/.codex/hooks.json`, zero TOML edits) |
+| **Antigravity** | T3 Code & CLI | `Stop` plugin (`hooks.json` + `/warcraft-sound`) |
+| **Any CLI** *(Pi, Cursor, Gemini CLI, scripts)* | Anywhere | `warcraft-sound play` |
+
+Manage everything anytime via `warcraft-sound`:
 
 ```bash
 warcraft-sound test                  # Spin Babylon Mode right now (ignores cooldown)
@@ -56,18 +69,6 @@ warcraft-sound doctor                # Verify Python, audio backend, clips, hook
 warcraft-sound volume 0.5            # Adjust volume (0.0 – 1.0)
 warcraft-sound mute                  # Silence alerts (`warcraft-sound enable` to resume)
 ```
-
----
-
-## Supported Providers (Zero Background Daemons)
-
-| Provider | Where It Works | Native Integration | Auto-Detected |
-| :--- | :--- | :--- | :---: |
-| **OpenCode** *(Ollama, DeepSeek, Qwen, GLM, OpenRouter)* | T3 Code & Standalone | Dual v1 (`session.idle`) + v2 (`session.execution.succeeded`) plugin in `~/.config/opencode/plugins/` | Yes |
-| **Claude Code** | T3 Code & Standalone | Native `Stop` hook in `~/.claude/settings.json` *(honors custom T3 `homePath` / `CLAUDE_CONFIG_DIR`)* | Yes |
-| **Codex** | T3 Code & Standalone | Native `Stop` hook in `~/.codex/hooks.json` *(symlinked into T3 shadow homes — zero `config.toml` edits)* | Yes |
-| **Antigravity** | T3 Code & Standalone | Native `Stop` plugin (`plugin.json` + `hooks.json` + `/warcraft-sound` skill) | Yes |
-| **Universal CLI** *(Pi, Cursor, Gemini CLI, `zsh`, scripts)* | Anywhere | `warcraft-sound play` (respects `enabled`, `cooldownSec`, and Babylon no-repeat) | Always |
 
 ---
 
@@ -126,16 +127,16 @@ Help expand Babylon Mode with **100% authentic** Blizzard WC3 *Research complete
 
 - **OS focus:** Built and battle-tested for **macOS & Linux** (WSL fallback included; dedicated native Windows installer & MCI playback coming next).
 - **T3 Code `delegate_task` on Claude / Codex:** T3 Code launches delegated child threads as separate top-level Claude/Codex sessions (while native `Agent` / `SubAgent` subagents *are* filtered). Our cross-provider locked `cooldownSec` (default `2.0s`) prevents overlapping audio bursts.
-- **OpenCode v2 built-in sound:** To mute OpenCode v2's default sound, set `"attention": { "sound": false }` (or `"plugins": ["*", "-opencode.notifications"]`) in `~/.config/opencode/cli.json` and restart OpenCode / T3 Code.
+- **OpenCode v2 built-in sound:** To mute OpenCode v2's default sound, set `"attention": { "sound": false }` (or `"plugins": ["*", "-opencode.notifications"]`) in `~/.config/opencode/cli.json` (not `opencode.json`) and restart OpenCode / T3 Code.
 - **Antigravity-only T3 note (PR `#39082`):** Upcoming T3 Code PR [`#39082`](https://github.com/pingdotgg/t3code/pull/39082) checks plugin `hooks.json` in `isAntigravityTextGenerationAvailable`. If Antigravity is your *sole* enabled T3 provider, thread title generation may pause once `#39082` lands (enabling any second provider lets T3 auto-fallback, or use `--workspace <dir>`).
 
 <details>
 <summary><strong>How it works under the hood (zero daemons, zero Blizzard binaries)</strong></summary>
 
-- **Zero background daemons:** No `fswatch`/`watchdog` watchers, no reading T3's `statev2.sqlite` (`t3code#58198`), no `.bashrc`/`.zshrc` edits. Every installed provider fires its own native completion hook (~45 ms) pointing at a single XDG core (`~/.local/share/warcraft-research-complete/app/`) with absolute Python paths safe for GUI apps (repo-root `hooks.json` stays relative so standalone `agy plugin install` also works). Make sure `~/.local/bin` is on your `PATH` to call `warcraft-sound` directly.
-- **Zero-clobber hook merging:** Claude (`settings.json`) and Codex (`hooks.json`, Serde `deny_unknown_fields`-safe) are merged atomically with one-time backups and surgical `--wrc-managed` cleanup. Existing hooks are never touched; corrupt JSON is never overwritten.
+- **Zero background daemons:** No `fswatch`/`watchdog` watchers, no reading T3's `statev2.sqlite` (avoiding `SQLITE_BUSY` backup contention like `t3code#58198`), no `.bashrc`/`.zshrc` edits. Every installed provider fires its own native completion hook (~45–50 ms on Apple Silicon) pointing at a single XDG core (`~/.local/share/warcraft-research-complete/app/`) with absolute Python paths safe for GUI apps (repo-root `hooks.json` stays relative so standalone `agy plugin install` also works).
+- **Zero-clobber hook merging:** Claude (`settings.json`) and Codex (`hooks.json`, Serde `deny_unknown_fields`-safe; T3 symlinks `~/.codex/hooks.json` into shadow homes automatically) are merged atomically with one-time backups and surgical `--wrc-managed` cleanup. Existing hooks and GNU Stow/chezmoi symlinks are preserved; corrupt JSON is never overwritten.
 - **No Bluetooth 30-second audio leak:** Unlike Electron's Web Audio `AudioContext` ([`t3code#54495`](https://github.com/pingdotgg/t3code/issues/54495)), detached `afplay` releases macOS Core Audio immediately when the 1–2s clip ends.
-- **Clean helper filtering:** Automatically skips T3 Code's internal title/commit generation across Antigravity (`t3-antigravity-text-*`), OpenCode (`"T3 Code *"`), Claude (`disableAllHooks`), and Codex (`features.codex_hooks=false`).
+- **Clean helper filtering:** Automatically skips T3 Code's internal title/commit generation across Antigravity (`t3-antigravity-text-*`), OpenCode (`"T3 Code *"`), Claude (`disableAllHooks`), and Codex (`features.hooks=false` / `features.codex_hooks=false`).
 - **Coverage-gated `--mute-t3`:** Refuses to globally mute T3 Code's built-in chime if you still have enabled unhooked T3 providers (pass `--mute-t3=force` to override; restart T3 Desktop if running).
 
 </details>

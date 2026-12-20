@@ -1,5 +1,13 @@
 # Changelog
 
+## v2.0.1 — Pre-Launch Polish: OG Cards, iOS Safari Audio, WSL2 & OpenCode Fixes (2026-12-20)
+
+- **Soundboard (`docs/index.html` + `assets/og-card.png`):** Added full OpenGraph & Twitter Card (`summary_large_image`) meta tags, iOS Safari `navigator.audioSession.type = "playback"` + silent-buffer unlock + `"interrupted"` state handling, live volume slider (`masterGain`), mobile 375px tap-target & `touch-action: manipulation` polish, and initial loading state on Spin button.
+- **WSL2 & Linux audio fixes:** Export `WRC_SOUND_PATH` in `WSLENV` so `powershell.exe` receives WSL audio paths; default missing `XDG_RUNTIME_DIR` to `/run/user/<uid>` on Linux; refine Linux MP3 player diagnostics in `doctor`.
+- **OpenCode plugin (`warcraft-research-complete.js`):** True LRU session map refresh and fail-open behavior for pre-existing standalone sessions before plugin load.
+- **CLI & installer polish:** Separate `explicit_lang` tracking so `install.sh --faction <voice>` preserves existing language config; lazy-import `wrc_install` in `wrc_cli.py` (~9 ms faster `warcraft-sound play`); `.resolve()` relative `--workspace` paths; prepend `$HOME/.bun/bin` for Bun-installed OpenCode; validate `warcraft-sound test <arg>`; fix `--uninstall --cli-only` and `doctor --fix` exit status.
+- **Docs:** Upgraded Soundboard CTA badge, mobile-friendly provider table, explicit `cli.json` (not `opencode.json`) note, CN `HTTPS_PROXY` guidance & natural RU/ZH copy.
+
 ## v2.0.0 — Provider-Agnostic Zero-Daemon Multi-Harness Release (2026-12-20)
 
 - **Provider-agnostic architecture (macOS & Linux):** Decoupled the Babylon Mode audio/state engine (`scripts/wrc_core.py`) from thin host adapters (`scripts/wrc_adapters.py`) and installed the core into a provider-neutral XDG home (`~/.local/share/warcraft-research-complete/app/`) with absolute hook paths safe for GUI-launched T3 Code.

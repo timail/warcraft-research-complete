@@ -97,7 +97,7 @@ class TestCatalogIntegrity(unittest.TestCase):
         plugin = json.loads((REPO_ROOT / "plugin.json").read_text(encoding="utf-8"))
         hooks = json.loads((REPO_ROOT / "hooks.json").read_text(encoding="utf-8"))
         self.assertEqual(plugin["name"], "warcraft-research-complete")
-        self.assertEqual(plugin["version"], "2.0.0")
+        self.assertEqual(plugin["version"], "2.0.1")
         self.assertIn("Stop", hooks["warcraft-research-complete"])
 
 
@@ -522,6 +522,13 @@ class TestMultiProviderInstallerAndCLI(unittest.TestCase):
             self.assertEqual(rc_keep, 0)
             self.assertEqual(json.loads(self.cfg.read_text(encoding="utf-8"))["language"], "ru")
 
+            # Verify --faction alone updates ONLY faction without resetting language back to babylon!
+            rc_fac = INSTALLER.main(["--only", "claude", "--faction", "orc", "--skip-fetch", "--quiet"])
+            self.assertEqual(rc_fac, 0)
+            cfg_after_fac = json.loads(self.cfg.read_text(encoding="utf-8"))
+            self.assertEqual(cfg_after_fac["language"], "ru")
+            self.assertEqual(cfg_after_fac["faction"], "orc")
+
             # Verify --uninstall --skip opencode preserves core app & shim
             rc_partial_u = INSTALLER.main(["--uninstall", "--skip", "opencode"])
             self.assertEqual(rc_partial_u, 0)
@@ -595,6 +602,7 @@ await v1.event({{ event: {{ type: "session.created", properties: {{ info: {{ id:
 await v1.event({{ event: {{ type: "session.idle", properties: {{ sessionID: "sub1" }} }} }}); // MUST PASS --subagent
 await v1.event({{ event: {{ type: "session.created", properties: {{ info: {{ id: "main1", title: "Build feature" }} }} }} }});
 await v1.event({{ event: {{ type: "session.idle", properties: {{ sessionID: "main1" }} }} }}); // MUST PLAY
+await v1.event({{ event: {{ type: "session.idle", properties: {{ sessionID: "preexisting-session" }} }} }}); // MUST FAIL OPEN & PLAY
 
 // 2. Test OpenCode v2 lifecycle (ctx.event.subscribe + fast-delete race + session.execution.succeeded)
 const v2Events = [
@@ -618,12 +626,12 @@ cleanup();
         res = subprocess.run(["node", "--input-type=module", "-e", harness], text=True, capture_output=True)
         self.assertEqual(res.returncode, 0, f"Node harness failed: {res.stderr}")
         lines = [json.loads(line) for line in log_file.read_text(encoding="utf-8").splitlines() if line.strip()]
-        # Expect exactly 3 calls: sub1 (with --subagent), main1 (v1), v2main (v2); both T3 Code title-gen skipped!
-        self.assertEqual(len(lines), 3, f"Unexpected OpenCode calls: {lines}")
+        # Expect exactly 4 calls: sub1 (with --subagent), main1 (v1), preexisting-session (v1 fail-open), v2main (v2); both T3 Code title-gen skipped!
+        self.assertEqual(len(lines), 4, f"Unexpected OpenCode calls: {lines}")
         sub_calls = [c for c in lines if "--subagent" in c]
         root_calls = [c for c in lines if "--subagent" not in c]
         self.assertEqual(len(sub_calls), 1)
-        self.assertEqual(len(root_calls), 2)
+        self.assertEqual(len(root_calls), 3)
 
 
 class TestResilientFetcher(unittest.TestCase):

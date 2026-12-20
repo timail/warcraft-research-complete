@@ -15,7 +15,6 @@ if str(SCRIPT_DIR) not in sys.path:
 
 import wrc_adapters as adapters  # noqa: E402
 import wrc_core as core  # noqa: E402
-import wrc_install as installer  # noqa: E402
 
 USAGE = """Usage: warcraft-sound <command> [args]
 
@@ -177,6 +176,8 @@ def _cmd_play(rest: list[str]) -> int:
 
 
 def _cmd_sync(rest: list[str]) -> int:
+    import wrc_install as installer
+
     dry_run = False
     quiet = False
     only_targets: set[str] = set()
@@ -238,6 +239,8 @@ def _cmd_sync(rest: list[str]) -> int:
 
 
 def _cmd_doctor(rest: list[str]) -> int:
+    import wrc_install as installer
+
     fix = False
     for tok in rest:
         if tok == "--fix":
@@ -252,6 +255,8 @@ def _cmd_doctor(rest: list[str]) -> int:
 
 
 def _cmd_uninstall(rest: list[str]) -> int:
+    import wrc_install as installer
+
     return installer.main(rest, uninstall_mode=True)
 
 

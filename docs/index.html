@@ -5,7 +5,21 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Warcraft Research Complete — Babylon Mode Soundboard</title>
   <meta name="description" content="Warcraft III 'Research complete' in Babylon Mode — zero-daemon native hooks for T3 Code, OpenCode (open models), Claude Code, Codex, Antigravity &amp; any CLI." />
+  <meta name="theme-color" content="#080d1a" />
+  <link rel="canonical" href="https://timail.github.io/warcraft-research-complete/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://timail.github.io/warcraft-research-complete/" />
+  <meta property="og:title" content="Warcraft Research Complete — Babylon Mode Soundboard" />
+  <meta property="og:description" content="Spin Babylon Mode: authentic Warcraft III completion voice lines in 7 languages (30 clips) — zero-daemon native hooks for T3 Code, OpenCode, Claude Code, Codex &amp; Antigravity." />
+  <meta property="og:image" content="https://timail.github.io/warcraft-research-complete/og-card.png" />
+  <meta property="og:image:width" content="1280" />
+  <meta property="og:image:height" content="640" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Warcraft Research Complete — Babylon Mode Soundboard" />
+  <meta name="twitter:description" content="Spin Babylon Mode: authentic Warcraft III completion voice lines in 7 languages for coding agents (zero daemons)." />
+  <meta name="twitter:image" content="https://timail.github.io/warcraft-research-complete/og-card.png" />
   <link rel="icon" type="image/svg+xml" href="./logo.svg" />
+  <link rel="apple-touch-icon" href="./og-card.png" />
   <style>
     :root {
       --bg: #080d1a;
@@ -40,6 +54,11 @@
 
     a { color: var(--arcane); text-decoration: none; }
     a:hover { text-decoration: underline; }
+    button { touch-action: manipulation; }
+    button:focus-visible, a:focus-visible, summary:focus-visible {
+      outline: 2px solid var(--arcane);
+      outline-offset: 2px;
+    }
 
     .wrap {
       max-width: 960px;
@@ -136,6 +155,15 @@
     }
 
     .spin-btn:active { transform: translateY(1px) scale(0.985); }
+    .spin-btn:disabled { opacity: 0.65; cursor: wait; transform: none; }
+
+    @media (max-width: 480px) {
+      .spin-btn {
+        width: 100%;
+        justify-content: center;
+        padding: 14px 20px;
+      }
+    }
 
     .spin-hint {
       margin-top: 8px;
@@ -303,9 +331,10 @@
       background: rgba(255, 255, 255, 0.05);
       border: 1px solid var(--border);
       color: var(--text);
-      padding: 4px 10px;
+      padding: 6px 12px;
+      min-height: 36px;
       border-radius: 8px;
-      font-size: 0.78rem;
+      font-size: 0.8rem;
       cursor: pointer;
     }
 
@@ -353,8 +382,9 @@
       border-left: 1px solid rgba(255, 255, 255, 0.08);
       background: rgba(255, 255, 255, 0.05);
       color: var(--muted);
-      font-size: 0.7rem;
-      padding: 6px 8px;
+      font-size: 0.74rem;
+      min-height: 36px;
+      padding: 6px 10px;
       cursor: pointer;
     }
 
@@ -533,9 +563,9 @@
     </header>
 
     <section class="stage" id="stage">
-      <button class="spin-btn" id="spinBtn" type="button">
+      <button class="spin-btn" id="spinBtn" type="button" disabled>
         <span aria-hidden="true">🎲</span>
-        <span>SPIN BABYLON MODE</span>
+        <span id="spinBtnLabel">LOADING VOICES...</span>
       </button>
       <div class="spin-hint">Press <span class="kbd">Space</span> or tap to roll a different language every time (never repeats twice in a row)</div>
 
@@ -626,6 +656,8 @@ warcraft-sound sync &amp;&amp; warcraft-sound doctor</pre>
     const state = {
       catalog: null,
       audioCtx: null,
+      masterGain: null,
+      resumePromise: null,
       currentSource: null,
       playToken: 0,
       bufferCache: new Map(),
@@ -646,12 +678,28 @@ warcraft-sound sync &amp;&amp; warcraft-sound doctor</pre>
     }
 
     function ensureAudioCtx() {
+      try {
+        if (navigator.audioSession && navigator.audioSession.type !== "playback") {
+          navigator.audioSession.type = "playback";
+        }
+      } catch (_) {}
       if (!state.audioCtx) {
         const AC = window.AudioContext || window.webkitAudioContext;
         state.audioCtx = new AC();
+        state.masterGain = state.audioCtx.createGain();
+        state.masterGain.gain.value = state.volume;
+        state.masterGain.connect(state.audioCtx.destination);
+        // Unlock iOS Safari Web Audio inside the synchronous user gesture before async fetch()
+        try {
+          const silent = state.audioCtx.createBuffer(1, 1, 22050);
+          const s = state.audioCtx.createBufferSource();
+          s.buffer = silent;
+          s.connect(state.audioCtx.destination);
+          s.start(0);
+        } catch (_) {}
       }
-      if (state.audioCtx.state === "suspended") {
-        state.audioCtx.resume();
+      if (state.audioCtx.state !== "running") {
+        state.resumePromise = state.audioCtx.resume().catch(() => {});
       }
       return state.audioCtx;
     }
@@ -702,15 +750,16 @@ warcraft-sound sync &amp;&amp; warcraft-sound doctor</pre>
           try { state.currentSource.stop(); } catch (_) {}
           state.currentSource = null;
         }
-        stage.classList.add("playing");
+        stage.classList.remove("playing");
         const buf = await decodeUrl(vmeta.url);
         if (token !== state.playToken) return;
+        if (state.resumePromise) {
+          await state.resumePromise;
+          if (token !== state.playToken) return;
+        }
         const src = ctx.createBufferSource();
-        const gain = ctx.createGain();
-        gain.gain.value = state.volume;
         src.buffer = buf;
-        src.connect(gain);
-        gain.connect(ctx.destination);
+        src.connect(state.masterGain || ctx.destination);
         src.onended = () => {
           if (state.currentSource === src) {
             stage.classList.remove("playing");
@@ -718,6 +767,7 @@ warcraft-sound sync &amp;&amp; warcraft-sound doctor</pre>
           }
         };
         state.currentSource = src;
+        stage.classList.add("playing");
         src.start(0);
 
         state.history.unshift(`${lmeta.flag || ""} ${lcode}/${vkey}`.trim());
@@ -919,6 +969,8 @@ warcraft-sound sync &amp;&amp; warcraft-sound doctor</pre>
       renderPoolChips();
       renderGrids();
       updateInstallCmd();
+      $("spinBtn").disabled = false;
+      $("spinBtnLabel").textContent = "SPIN BABYLON MODE";
     }
 
     $("spinBtn").addEventListener("click", spinBabylon);
@@ -934,6 +986,9 @@ warcraft-sound sync &amp;&amp; warcraft-sound doctor</pre>
     $("volSlider").addEventListener("input", (e) => {
       state.volume = parseFloat(e.target.value);
       $("volLabel").textContent = `${Math.round(state.volume * 100)}%`;
+      if (state.masterGain) {
+        state.masterGain.gain.value = state.volume;
+      }
     });
 
     $("btnAll").addEventListener("click", () => {
