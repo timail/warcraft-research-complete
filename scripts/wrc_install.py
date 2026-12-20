@@ -887,6 +887,31 @@ def _validate_audio_options(lang_arg: str, langs_arg: str, faction: str) -> None
             raise ValueError(f"Invalid voice '{faction}'. Supported: {', '.join(sorted(all_voices))}")
 
 
+def _find_persistent_cli_on_path() -> str | None:
+    """Return path to a trusted, non-venv `warcraft-sound` binary on PATH (e.g. Homebrew), or None."""
+    for raw_dir in os.environ.get("PATH", "").split(os.pathsep):
+        if not raw_dir or not os.path.isabs(raw_dir):
+            continue
+        abs_dir = os.path.abspath(raw_dir)
+        if core._is_unsafe_path_dir(abs_dir):
+            continue
+        cand = os.path.join(abs_dir, "warcraft-sound")
+        if os.path.isfile(cand) and os.access(cand, os.X_OK) and not core._is_shim_or_venv(cand):
+            return cand
+    return None
+
+
+def _has_persistent_cli_on_path() -> bool:
+    return _find_persistent_cli_on_path() is not None
+
+
+def _is_package_managed_cli(cli_path: str | None) -> bool:
+    if not cli_path:
+        return False
+    real = os.path.realpath(cli_path)
+    return "/Cellar/" in real or "/homebrew/" in real or "/linuxbrew/" in real
+
+
 def _configure_initial_audio(
     src_root: Path,
     *,
@@ -896,18 +921,33 @@ def _configure_initial_audio(
     explicit_lang: bool,
     explicit_audio: bool,
     skip_fetch: bool,
+    explicit_offline: bool,
     dry_run: bool,
 ) -> bool:
-    """Configure audio only when config.json is missing or user explicitly passed language/voice flags."""
+    """Configure audio only when config.json is missing or user explicitly passed language/voice/offline flags."""
     cfg_exists = core.xdg_config_path().is_file()
-    if cfg_exists and not explicit_audio:
+    if cfg_exists and not explicit_audio and not explicit_offline:
         return True
 
     if dry_run:
-        if cfg_exists and not explicit_lang and faction:
+        if cfg_exists and not explicit_audio and explicit_offline:
+            print("  [dry-run] Would set autoFetch=false (--offline / --skip-fetch)")
+        elif cfg_exists and not explicit_lang and faction:
             print(f"  [dry-run] Would update voice only (faction={faction})")
         else:
             print(f"  [dry-run] Would configure audio (lang={lang_arg}, langs={langs_arg or 'default'}, faction={faction or 'default'})")
+        return True
+
+    # If config.json already exists and only --offline / --skip-fetch was passed, disable autoFetch without resetting lang
+    if cfg_exists and not explicit_audio and explicit_offline:
+        try:
+            data = core.read_existing_config_strict()
+        except Exception as exc:
+            print(f"  [err] Invalid config at {core.xdg_config_path()}: {exc}", file=sys.stderr)
+            return False
+        data["autoFetch"] = False
+        core.save_config(data)
+        print("  Configured autoFetch: false (--skip-fetch / --offline)")
         return True
 
     # If config.json already exists and only --faction was passed, update ONLY faction without resetting language!
@@ -918,6 +958,8 @@ def _configure_initial_audio(
             print(f"  [err] Invalid config at {core.xdg_config_path()}: {exc}", file=sys.stderr)
             return False
         data["faction"] = faction.strip().lower()
+        if explicit_offline:
+            data["autoFetch"] = False
         core.save_config(data)
         print(f"  Configured voice: {faction}")
         return True
@@ -960,8 +1002,11 @@ def _configure_initial_audio(
                 data["language"] = core.normalize_lang(low, catalog, strict=True) or "babylon"
         if faction:
             data["faction"] = faction.strip().lower()
+        if explicit_offline:
+            data["autoFetch"] = False
         core.save_config(data)
-        print("  Configured audio settings (--skip-fetch: skipped audio download)")
+        note = "autoFetch=false" if explicit_offline else "hooks will auto-fetch when online"
+        print(f"  Configured audio settings (--skip-fetch: skipped audio download, {note})")
         return True
 
     cli_py = src_root / "scripts" / "wrc_cli.py"
@@ -979,6 +1024,7 @@ def _configure_initial_audio(
                     explicit_lang=True,
                     explicit_audio=True,
                     skip_fetch=True,
+                    explicit_offline=False,
                     dry_run=False,
                 )
             print(f"  Configured languages: {langs_arg}")
@@ -996,6 +1042,7 @@ def _configure_initial_audio(
                         explicit_lang=True,
                         explicit_audio=True,
                         skip_fetch=True,
+                        explicit_offline=False,
                         dry_run=False,
                     )
                 r2 = subprocess.run([sys.executable, str(cli_py), "include-ready", "on"], stdout=subprocess.DEVNULL)
@@ -1015,6 +1062,7 @@ def _configure_initial_audio(
                         explicit_lang=True,
                         explicit_audio=True,
                         skip_fetch=True,
+                        explicit_offline=False,
                         dry_run=False,
                     )
                 print("  Configured mode: babylon (default — 7 authentic completion languages, no repeats)")
@@ -1030,6 +1078,7 @@ def _configure_initial_audio(
                         explicit_lang=True,
                         explicit_audio=True,
                         skip_fetch=True,
+                        explicit_offline=False,
                         dry_run=False,
                     )
                 print(f"  Configured language: {low}")
@@ -1075,6 +1124,7 @@ def run_install_or_sync(
     explicit_lang: bool = False,
     explicit_audio: bool = False,
     skip_fetch: bool = False,
+    explicit_offline: bool = False,
     lang_arg: str = "babylon",
     langs_arg: str = "",
     faction: str = "",
@@ -1097,6 +1147,7 @@ def run_install_or_sync(
             explicit_lang=explicit_lang,
             explicit_audio=explicit_audio,
             skip_fetch=skip_fetch,
+            explicit_offline=explicit_offline,
             dry_run=dry_run,
         )
         if not ok:
@@ -1109,16 +1160,21 @@ def run_install_or_sync(
         log(f"  ✓ workspace  -> {ws_dest} ({status})")
         return 0
 
-    # 1. Install/update provider-neutral XDG app directory + ~/.local/bin/warcraft-sound shim
+    # 1. Install/update provider-neutral XDG app directory + CLI shim (avoid shadowing Homebrew if installed via brew)
     app_dir = core.xdg_app_dir()
     app_status = copy_tree_atomic(src_root, app_dir, include_adapters=True, dry_run=dry_run)
     play_script = app_dir / "scripts" / "play-sound.py"
     oc_template = app_dir / "adapters" / "opencode" / f"{PLUGIN_NAME}.js"
     if not oc_template.is_file():
         oc_template = src_root / "adapters" / "opencode" / f"{PLUGIN_NAME}.js"
-    shim_path = install_cli_shim(app_dir, python_bin, dry_run=dry_run)
+    pkg_cli = _find_persistent_cli_on_path()
+    local_shim = local_bin_dir() / "warcraft-sound"
     log(f"  ✓ core app   -> {app_dir} ({app_status})")
-    log(f"  ✓ CLI shim   -> {shim_path} ({'dry-run' if dry_run else f'python={python_bin}'})")
+    if not os.environ.get("WARCRAFT_NOTIFY_BIN_DIR") and _is_package_managed_cli(pkg_cli) and not local_shim.exists():
+        log(f"  ✓ CLI binary -> {pkg_cli} (package-managed)")
+    else:
+        shim_path = install_cli_shim(app_dir, python_bin, dry_run=dry_run)
+        log(f"  ✓ CLI shim   -> {shim_path} ({'dry-run' if dry_run else f'python={python_bin}'})")
 
     hooked_targets: set[str] = set()
     had_error = False
@@ -1234,9 +1290,9 @@ def run_install_or_sync(
         if not mute_t3_chime(t3_info, effective_hooked, force=(mute_mode == "force"), dry_run=dry_run):
             had_error = True
 
-    # 4. PATH tip if ~/.local/bin is missing from current PATH
+    # 4. PATH tip if no persistent `warcraft-sound` binary is already on PATH (e.g. Homebrew or ~/.local/bin)
     path_entries = [os.path.abspath(p) for p in os.environ.get("PATH", "").split(os.pathsep) if p]
-    if os.path.abspath(str(local_bin_dir())) not in path_entries:
+    if not _has_persistent_cli_on_path() and os.path.abspath(str(local_bin_dir())) not in path_entries:
         log(f"  [tip] Add {local_bin_dir()} to your PATH to run `warcraft-sound` from anywhere.")
 
     if not dry_run:
@@ -1373,7 +1429,8 @@ def _evaluate_doctor_checks(*, verbose: bool = True) -> tuple[int, dict[str, Any
         pool = cfg.get("babylonLanguages") if isinstance(cfg.get("babylonLanguages"), list) else []
         pool_txt = f" ({','.join(str(x) for x in pool)})" if mode == "babylon" and pool else ""
         enabled_txt = "enabled" if cfg.get("enabled", True) else "MUTED"
-        log(f"  [ok] config:        {cfg_path} [{enabled_txt}, mode={mode}{pool_txt}, vol={cfg.get('volume')}]")
+        af_txt = ", autoFetch=off" if cfg.get("autoFetch") is False else ""
+        log(f"  [ok] config:        {cfg_path} [{enabled_txt}, mode={mode}{pool_txt}, vol={cfg.get('volume')}{af_txt}]")
     except Exception as exc:
         log(f"  [!!] config:        INVALID JSON at {cfg_path} ({exc})")
         cfg = dict(core.DEFAULT_CONFIG)
@@ -1421,10 +1478,12 @@ def _evaluate_doctor_checks(*, verbose: bool = True) -> tuple[int, dict[str, Any
     else:
         log(f"  [!!] XDG core app:  incomplete or missing at {app_dir} (run ./scripts/install.sh)")
         issues += 1
-    on_path = shutil.which("warcraft-sound")
+    on_path = _has_persistent_cli_on_path()
     if shim.is_file():
         path_note = "" if on_path else f" (add {local_bin_dir()} to PATH)"
         log(f"  [ok] CLI shim:      {shim}{path_note}")
+    elif on_path:
+        log("  [ok] CLI binary:    available on PATH")
     else:
         log(f"  [--] CLI shim:      missing ({shim})")
 
@@ -1546,14 +1605,14 @@ def run_doctor(*, fix: bool = False) -> int:
             if active_lang == "babylon":
                 raw_pool = cfg.get("babylonLanguages") if isinstance(cfg.get("babylonLanguages"), list) else []
                 if raw_pool:
-                    cmd.append("--include-ready")
+                    cmd.extend(["--include-ready", "--"])
                     cmd.extend(str(x) for x in raw_pool)
                 elif cfg.get("includeReady"):
-                    cmd.extend(["--include-ready", "all"])
+                    cmd.extend(["--include-ready", "--", "all"])
                 else:
-                    cmd.append("babylon")
+                    cmd.extend(["--", "babylon"])
             else:
-                cmd.extend(["--include-ready", active_lang])
+                cmd.extend(["--include-ready", "--", active_lang])
             fetch_rc = subprocess.run(cmd, check=False).returncode
 
     sync_rc = run_install_or_sync(
@@ -1567,8 +1626,8 @@ def run_doctor(*, fix: bool = False) -> int:
     return 0 if (fetch_rc == 0 and sync_rc == 0 and remaining == 0) else 1
 
 
-def usage() -> str:
-    return """Usage: install.sh [options]
+def usage(prog: str = "install.sh") -> str:
+    return f"""Usage: {prog} [options]
 
 Default behavior:
   Installs the provider-neutral core to ~/.local/share/warcraft-research-complete/app,
@@ -1591,7 +1650,7 @@ Options:
   --langs <codes>       Lowkey option: subset (e.g. en,ru,zh-cn) or 1 language (e.g. ru)
   --lang <code>         Lowkey option: lock to a single language (or 'all' / 'babylon')
   --faction <name>      Voice: human|orc|undead|nightelf|naga|peon|peasant|acolyte|random
-  --skip-fetch          Skip downloading audio clips during install (alias: --offline)
+  --skip-fetch          Skip audio downloads and set autoFetch=false (alias: --offline)
   --mute-t3             Mute T3 built-in chime (only if all enabled T3 providers are hooked)
   --mute-t3=force       Mute T3 built-in chime even when unhooked T3 providers are enabled
   --restore-t3          Restore T3 notificationMode from client-settings.json.bak
@@ -1619,7 +1678,7 @@ def _require_value(args: list[str], idx: int, flag: str) -> str:
     return args[idx + 1]
 
 
-def main(argv: list[str] | None = None, *, uninstall_mode: bool = False) -> int:
+def main(argv: list[str] | None = None, *, uninstall_mode: bool = False, prog: str = "install.sh") -> int:
     args = list(sys.argv[1:] if argv is None else argv)
     explicit_flags: set[str] = set()
     only_targets: set[str] = set()
@@ -1643,7 +1702,7 @@ def main(argv: list[str] | None = None, *, uninstall_mode: bool = False) -> int:
         while i < len(args):
             tok = args[i]
             if tok in ("-h", "--help"):
-                print(uninstall_usage() if uninstall else usage())
+                print(uninstall_usage() if uninstall else usage(prog))
                 return 0
             if tok == "--t3":
                 explicit_flags.add("t3")
@@ -1763,7 +1822,7 @@ def main(argv: list[str] | None = None, *, uninstall_mode: bool = False) -> int:
             _validate_audio_options(lang_arg, langs_arg, faction)
     except ValueError as exc:
         print(f"Error: {exc}", file=sys.stderr)
-        print(uninstall_usage() if uninstall else usage(), file=sys.stderr)
+        print(uninstall_usage() if uninstall else usage(prog), file=sys.stderr)
         return 1
 
     if restore_t3 and not uninstall:
@@ -1801,6 +1860,7 @@ def main(argv: list[str] | None = None, *, uninstall_mode: bool = False) -> int:
         explicit_lang=explicit_lang,
         explicit_audio=explicit_audio,
         skip_fetch=skip_fetch,
+        explicit_offline=skip_fetch,
         lang_arg=lang_arg,
         langs_arg=langs_arg,
         faction=faction,

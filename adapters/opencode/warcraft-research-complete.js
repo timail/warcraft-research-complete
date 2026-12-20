@@ -12,9 +12,14 @@ function remember(id, patch) {
   const prev = sessions.get(id) || {};
   const next = { ...prev };
   if (patch && typeof patch === "object") {
-    if (patch.parentID !== undefined) next.parentID = patch.parentID;
-    if (typeof patch.title === "string") next.title = patch.title;
-    if (patch.deleted !== undefined) next.deleted = patch.deleted;
+    if (patch.parentID !== undefined) next.hasParent = Boolean(patch.parentID);
+    if (typeof patch.title === "string") {
+      // Store only booleans in RAM — never retain raw user session titles
+      next.titleChecked = true;
+      next.isT3Title = patch.title.startsWith("T3 Code ");
+      next.hasNonEmptyTitle = patch.title.length > 0;
+    }
+    if (patch.deleted !== undefined) next.deleted = Boolean(patch.deleted);
   }
   // True LRU: refresh existing key position so long-lived sessions aren't evicted by short helper sessions
   if (sessions.has(id)) {
@@ -49,7 +54,7 @@ function spawnPlay(bin, isSubagent) {
 async function handleCompletion(sessionID, fetchMeta) {
   if (!sessionID) return;
   let meta = sessions.get(sessionID);
-  if ((!meta || typeof meta.title !== "string") && typeof fetchMeta === "function") {
+  if ((!meta || !meta.titleChecked) && typeof fetchMeta === "function") {
     try {
       const fetched = await fetchMeta(sessionID);
       if (fetched && typeof fetched === "object") {
@@ -61,10 +66,9 @@ async function handleCompletion(sessionID, fetchMeta) {
     }
   }
   if (meta) {
-    const title = typeof meta.title === "string" ? meta.title : "";
-    if (title.startsWith("T3 Code ")) return;
-    if (meta.deleted && !title) return;
-    spawnPlay(PYTHON_BIN, Boolean(meta.parentID));
+    if (meta.isT3Title) return;
+    if (meta.deleted && !meta.hasNonEmptyTitle) return;
+    spawnPlay(PYTHON_BIN, Boolean(meta.hasParent));
     return;
   }
   // Pre-existing standalone session before plugin load when session.get is unavailable: fail open

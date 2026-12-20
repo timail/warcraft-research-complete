@@ -32,6 +32,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "babylonLanguages": [],
     "babylonNoRepeat": True,
     "includeReady": False,
+    "autoFetch": True,
     "volume": 0.75,
     "cooldownSec": 2.0,
     "notifySubagents": False,
@@ -121,8 +122,59 @@ def _is_shim_or_venv(path_str: str) -> bool:
     return False
 
 
+def _is_unsafe_path_dir(dir_path: str) -> bool:
+    """Reject world-writable or untrusted foreign/group-writable directories in PATH (POSIX)."""
+    if platform.system() == "Windows" or not hasattr(os, "getuid"):
+        return False
+    try:
+        st = os.stat(dir_path)
+    except OSError:
+        return True
+    mode = stat.S_IMODE(st.st_mode)
+    if mode & stat.S_IWOTH:
+        return True
+    uid = os.getuid()
+    if st.st_uid not in (0, uid):
+        return True
+    if (mode & stat.S_IWGRP) and st.st_uid != uid:
+        # Allow root:root 0775 (containers/system) and macOS root:admin (gid 80) Framework/Homebrew dirs
+        if st.st_uid == 0 and st.st_gid == 0:
+            return False
+        if platform.system() == "Darwin" and st.st_uid == 0 and st.st_gid == 80:
+            return False
+        real = os.path.realpath(dir_path)
+        if real not in ("/opt/homebrew/bin", "/usr/local/bin"):
+            return True
+    return False
+
+
+def _is_unsafe_binary(candidate: str) -> bool:
+    if platform.system() == "Windows" or not hasattr(os, "getuid"):
+        return False
+    lex_parent = os.path.dirname(os.path.abspath(candidate))
+    if _is_unsafe_path_dir(lex_parent):
+        return True
+    real_cand = os.path.realpath(candidate)
+    real_parent = os.path.dirname(real_cand)
+    if real_parent != lex_parent and _is_unsafe_path_dir(real_parent):
+        return True
+    try:
+        st = os.stat(real_cand)
+    except OSError:
+        return True
+    mode = stat.S_IMODE(st.st_mode)
+    if mode & stat.S_IWOTH:
+        return True
+    uid = os.getuid()
+    if st.st_uid not in (0, uid):
+        return True
+    return False
+
+
 def is_usable_python3(candidate: str) -> bool:
     if not candidate or not os.path.isfile(candidate) or not os.access(candidate, os.X_OK):
+        return False
+    if _is_unsafe_binary(candidate):
         return False
     # On macOS, /usr/bin/python3 is an xcrun stub that pops a modal GUI dialog if CLT is missing.
     if platform.system() == "Darwin" and (
@@ -178,11 +230,13 @@ def resolve_python3() -> str:
     for fixed in ("/opt/homebrew/bin/python3", "/usr/local/bin/python3"):
         add_candidate(fixed)
 
-    # 2. Walk every absolute directory in PATH (skipping relative dirs and active venvs)
+    # 2. Walk every absolute directory in PATH (skipping relative, world-writable, and active venv dirs)
     for raw_dir in os.environ.get("PATH", "").split(os.pathsep):
         if not raw_dir or not os.path.isabs(raw_dir):
             continue
         abs_dir = os.path.abspath(raw_dir)
+        if _is_unsafe_path_dir(abs_dir):
+            continue
         cand = os.path.join(abs_dir, "python3")
         add_candidate(cand, deprioritize=(abs_dir in venv_bins))
 
@@ -520,18 +574,18 @@ def trigger_background_fetch(lang: str, cfg: dict[str, Any] | None = None) -> No
     if lang == "babylon" and cfg:
         raw_pool = cfg.get("babylonLanguages")
         if isinstance(raw_pool, list) and raw_pool:
-            fetch_args.append("--include-ready")
+            fetch_args.extend(["--include-ready", "--"])
             fetch_args.extend(str(x) for x in raw_pool)
             stamp_key = "pool-" + "_".join(str(x) for x in raw_pool)
         elif cfg.get("includeReady"):
-            fetch_args.extend(["--include-ready", "all"])
+            fetch_args.extend(["--include-ready", "--", "all"])
             stamp_key = "all-ready"
         else:
-            fetch_args.append("babylon")
+            fetch_args.extend(["--", "babylon"])
     elif lang and lang != "babylon":
-        fetch_args.extend(["--include-ready", lang])
+        fetch_args.extend(["--include-ready", "--", lang])
     else:
-        fetch_args.append("babylon")
+        fetch_args.extend(["--", "babylon"])
 
     try:
         sdir = state_dir()
@@ -746,8 +800,11 @@ def execute_play(
             last_lang=last_lang,
         )
         if not sound_path:
-            trigger_background_fetch(resolved_lang, cfg)
-            debug_log(f"[{source}] Missing clip for '{resolved_lang}', triggered background fetch")
+            if cfg.get("autoFetch", True):
+                trigger_background_fetch(resolved_lang, cfg)
+                debug_log(f"[{source}] Missing clip for '{resolved_lang}', triggered background fetch")
+            else:
+                debug_log(f"[{source}] Missing clip for '{resolved_lang}' (autoFetch disabled)")
             return False, None, resolved_lang, "", "", ""
 
         vol = safe_float(cfg.get("volume"), 0.75, 0.0, 1.0)

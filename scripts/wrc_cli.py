@@ -25,7 +25,8 @@ Babylon Mode (default — different authentic Warcraft III language every turn):
   play [--source <name>]       Universal trigger (respects enabled & cooldown; for Pi, Cursor, scripts)
   list                         List all languages, voices, quotes, and download status
 
-Multi-provider management:
+Multi-provider setup & management:
+  install [options]            Install core app, download clips & wire T3/OpenCode/Claude/Codex/Antigravity
   sync [--dry-run] [--quiet]   Auto-wire newly installed providers & T3 profiles (no git re-clone needed)
   doctor [--fix]               Diagnose Python, audio, clips, hooks, Codex config.toml & T3 coverage
   uninstall [--restore-t3]     Surgically remove managed hooks, plugin files, core app & shim
@@ -37,9 +38,10 @@ Lowkey tuning:
   cooldown <seconds>           Minimum seconds between alerts (default: 2.0)
   custom-sound <path>          Use any local .wav/.mp3/.aiff file (pass "" to clear)
   include-ready <on|off>       Include bonus unit-ready clips (ko/es/pl/de-orc/cs-orc) in Babylon pool
+  auto-fetch <on|off>          Allow hooks to fetch missing clips in background (default: on; off for air-gapped)
   subagents <on|off>           Also notify on subagent stops (default: off)
   enable / disable (mute)      Turn audio alerts on or off
-  show                         Print current configuration
+  show / --version             Print current configuration or installed version
 """
 
 
@@ -64,6 +66,7 @@ def _run_fetch(targets: list[str], *, include_ready: bool = False) -> None:
     cmd = [sys.executable, str(SCRIPT_DIR / "fetch.py")]
     if include_ready:
         cmd.append("--include-ready")
+    cmd.append("--")
     cmd.extend(targets)
     # Send fetch progress to stderr so stdout remains clean parseable JSON on config commands.
     res = subprocess.run(cmd, stdout=sys.stderr)
@@ -254,10 +257,28 @@ def _cmd_doctor(rest: list[str]) -> int:
     return installer.run_doctor(fix=fix)
 
 
+def _cmd_install(rest: list[str]) -> int:
+    import wrc_install as installer
+
+    return installer.main(rest, uninstall_mode=False, prog="warcraft-sound install")
+
+
 def _cmd_uninstall(rest: list[str]) -> int:
     import wrc_install as installer
 
     return installer.main(rest, uninstall_mode=True)
+
+
+def _read_version() -> str:
+    manifest = core.PLUGIN_ROOT / "plugin.json"
+    if manifest.is_file():
+        try:
+            ver = json.loads(manifest.read_text(encoding="utf-8")).get("version")
+            if isinstance(ver, str) and ver.strip():
+                return ver.strip()
+        except Exception:
+            pass
+    return "unknown"
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -268,7 +289,12 @@ def main(argv: list[str] | None = None) -> int:
     if cmd in ("-h", "--help", "help"):
         print(USAGE)
         return 0
+    if cmd in ("-v", "--version", "version"):
+        print(f"warcraft-sound {_read_version()}")
+        return 0
 
+    if cmd == "install":
+        return _cmd_install(rest)
     if cmd == "play":
         return _cmd_play(rest)
     if cmd == "sync":
@@ -425,6 +451,15 @@ def main(argv: list[str] | None = None) -> int:
         data["includeReady"] = val
         if val:
             _run_fetch(["all"], include_ready=True)
+        _save_and_print(data)
+        return 0
+
+    if cmd == "auto-fetch":
+        if len(rest) != 1:
+            print("Expected on|off.", file=sys.stderr)
+            return 1
+        data = _read_config_or_exit()
+        data["autoFetch"] = _parse_bool(rest[0])
         _save_and_print(data)
         return 0
 

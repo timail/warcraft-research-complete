@@ -9,3 +9,6 @@ __pycache__/
 *.pyo
 _site/
 *.zip
+dist/
+build/
+*.egg-info/

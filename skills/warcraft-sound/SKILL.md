@@ -18,6 +18,9 @@ Controls the zero-daemon native hooks (Antigravity `Stop`, Claude Code `Stop`, C
 Prefer `warcraft-sound` if installed on `$PATH`; otherwise resolve `scripts/configure.sh` relative to this `SKILL.md` file's parent plugin directory (`<plugin_root>/scripts/configure.sh` — do **not** run relative `../../scripts/configure.sh` from a workspace directory).
 
 ```bash
+# Install / wire providers and download Babylon Mode clips (1-command setup)
+warcraft-sound install
+
 # Test Babylon Mode right now (ignores cooldown)
 warcraft-sound test
 
@@ -45,14 +48,16 @@ warcraft-sound doctor --fix
 warcraft-sound faction undead
 warcraft-sound faction random
 
-# Adjust volume (0.0 – 1.0) or mute / unmute
+# Adjust volume (0.0 – 1.0), toggle background auto-fetch, or mute / unmute
 warcraft-sound volume 0.5
+warcraft-sound auto-fetch off
 warcraft-sound mute
 warcraft-sound enable
 
 # Use any custom local .wav / .mp3 / .aiff file
 warcraft-sound custom-sound /path/to/sound.mp3
 
-# Clean uninstall (and optionally restore T3 Code's original notificationMode)
+# Show installed version or clean uninstall (optionally restoring T3 Code's original notificationMode)
+warcraft-sound --version
 warcraft-sound uninstall --restore-t3
 ```

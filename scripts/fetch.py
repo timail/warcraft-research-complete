@@ -7,11 +7,13 @@ import concurrent.futures
 import hashlib
 import json
 import os
+import platform
 import shutil
 import subprocess
 import sys
 import tempfile
 import time
+import urllib.parse
 import urllib.request
 from pathlib import Path
 from typing import Any
@@ -20,7 +22,7 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 CATALOG_PATH = SCRIPT_DIR / "catalog.json"
 PLUGIN_NAME = "warcraft-research-complete"
 MAX_BYTES = 5 * 1024 * 1024  # 5 MiB safety cap per clip
-USER_AGENT = "warcraft-research-complete/2.0.0"
+USER_AGENT = "warcraft-research-complete/2.1.0"
 
 
 def load_catalog() -> dict[str, Any]:
@@ -35,11 +37,44 @@ def sha256_file(path: Path) -> str:
     return h.hexdigest()
 
 
-def download_bytes(url: str, dest_tmp: Path, *, timeout: int = 20) -> None:
-    if not url.startswith("https://") and not url.startswith("http://127.0.0.1:") and not url.startswith("http://localhost:"):
-        raise RuntimeError(f"refusing non-HTTPS URL: {url}")
+def validate_download_url(url: str) -> str:
+    """Strictly validate download URL via urlsplit; allow HTTPS or loopback HTTP for local tests only."""
+    if not url or any(ord(c) < 33 or ord(c) == 127 for c in url):
+        raise RuntimeError(f"refusing unsafe URL: {url!r}")
+    parsed = urllib.parse.urlsplit(url)
+    if not parsed.hostname or parsed.username is not None or parsed.password is not None:
+        raise RuntimeError(f"refusing unsafe URL: {url}")
+    host = parsed.hostname.lower()
+    if parsed.scheme == "https":
+        return "https"
+    if parsed.scheme == "http" and host in ("127.0.0.1", "localhost", "::1"):
+        return "http"
+    raise RuntimeError(f"refusing non-HTTPS URL: {url}")
 
-    curl = shutil.which("curl")
+
+class _SafeRedirectHandler(urllib.request.HTTPRedirectHandler):
+    def __init__(self, initial_scheme: str) -> None:
+        super().__init__()
+        self._initial_scheme = initial_scheme
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        target_scheme = validate_download_url(newurl)
+        if self._initial_scheme == "https" and target_scheme != "https":
+            raise RuntimeError(f"refusing HTTPS-to-HTTP redirect: {newurl}")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def _resolve_curl() -> str | None:
+    # Prefer macOS system /usr/bin/curl so enterprise MDM / Keychain root CAs are honored automatically.
+    if platform.system() == "Darwin" and os.access("/usr/bin/curl", os.X_OK):
+        return "/usr/bin/curl"
+    return shutil.which("curl")
+
+
+def download_bytes(url: str, dest_tmp: Path, *, timeout: int = 20) -> None:
+    scheme = validate_download_url(url)
+
+    curl = _resolve_curl()
     if curl:
         cmd = [
             curl,
@@ -55,7 +90,7 @@ def download_bytes(url: str, dest_tmp: Path, *, timeout: int = 20) -> None:
             "-o",
             str(dest_tmp),
         ]
-        if url.startswith("https://"):
+        if scheme == "https":
             cmd.extend(["--proto", "=https", "--proto-redir", "=https"])
         cmd.extend(["--", url])
         res = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=timeout + 10)
@@ -65,8 +100,9 @@ def download_bytes(url: str, dest_tmp: Path, *, timeout: int = 20) -> None:
             raise RuntimeError(f"clip exceeds {MAX_BYTES} bytes cap")
         return
 
+    opener = urllib.request.build_opener(_SafeRedirectHandler(scheme))
     req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
+    with opener.open(req, timeout=timeout) as resp:
         total = 0
         with dest_tmp.open("wb") as out:
             while True:
@@ -208,9 +244,14 @@ def main(argv: list[str] | None = None) -> int:
     pos: list[str] = []
 
     i = 0
+    end_of_opts = False
     while i < len(args):
         a = args[i]
-        if a in ("-q", "--quiet"):
+        if end_of_opts:
+            pos.append(a)
+        elif a == "--":
+            end_of_opts = True
+        elif a in ("-q", "--quiet"):
             quiet = True
         elif a == "--strict":
             strict = True
@@ -222,7 +263,7 @@ def main(argv: list[str] | None = None) -> int:
             dest_dir = Path(args[i + 1]).expanduser()
             i += 1
         elif a in ("-h", "--help"):
-            print("Usage: fetch.py [--quiet] [--strict] [--include-ready] [--dest DIR] [babylon|all|lang1,lang2...]")
+            print("Usage: fetch.py [--quiet] [--strict] [--include-ready] [--dest DIR] [--] [babylon|all|lang1,lang2...]")
             return 0
         else:
             pos.append(a)

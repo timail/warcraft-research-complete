@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <a href="https://timail.github.io/warcraft-research-complete/"><img src="https://img.shields.io/badge/%F0%9F%8E%B2_%E5%9C%A8%E7%BA%BF%E8%AF%95%E5%90%AC%E5%B7%B4%E5%88%AB%E5%A1%94%E9%9F%B3%E6%95%88%E6%9D%BF_(2%E7%A7%92)-f5b942?style=for-the-badge&amp;logoColor=080d1a" alt="在线试听巴别塔音效板" /></a>
+  <a href="https://timail.github.io/warcraft-research-complete/"><img src="https://img.shields.io/badge/%F0%9F%8E%B2_%E5%B7%B4%E5%88%AB%E5%A1%94%E9%9F%B3%E6%95%88%E6%9D%BF_%C2%B7_4%E5%A4%9A%E4%BB%A3%E7%90%86%E7%BE%A4_%C2%B7_%E7%9B%B2%E5%90%AC%E6%B5%8B%E9%AA%8C-f5b942?style=for-the-badge&amp;logoColor=080d1a" alt="在线试听巴别塔音效板" /></a>
 </p>
 
 <p align="center">
@@ -37,24 +37,28 @@
 
 ---
 
-## 快速安装（30 秒 — 开箱即享巴别塔模式）
+## 一条命令安装（开箱即享巴别塔模式）
 
 ```bash
-git clone https://github.com/timail/warcraft-research-complete.git
-cd warcraft-research-complete
+# Homebrew（macOS / Linux 推荐，自动将 `warcraft-sound` 加入 PATH）：
+brew install timail/tap/warcraft-sound
+warcraft-sound install
 
-# 自动检测并接入 OpenCode、T3 Code、Claude Code、Codex 与 Antigravity，
-# 下载 7 种语言共 30 条 SHA-256 校验原版完成语音，并安装独立 `warcraft-sound` CLI：
-./scripts/install.sh
+# 或免克隆使用 uvx：
+uvx --from git+https://github.com/timail/warcraft-research-complete warcraft-sound install
+
+# 或源码安装：
+git clone https://github.com/timail/warcraft-research-complete.git
+cd warcraft-research-complete && ./scripts/install.sh
 
 # 国内网络若遇 raw.githubusercontent.com 超时，请挂终端代理（加 --langs zh-cn 仅下 8 条中文更快）：
-HTTPS_PROXY=http://127.0.0.1:7890 ./scripts/install.sh
+HTTPS_PROXY=http://127.0.0.1:7890 warcraft-sound install --langs zh-cn
 
 # 可选：安全静音 T3 Code 默认提示音（仅当所有已启用的 T3 引擎均已接入钩子时执行）：
-./scripts/install.sh --mute-t3
+warcraft-sound install --mute-t3
 ```
 
-开启新会话即可生效（请确保 `~/.local/bin` 在 `PATH` 中，克隆目录安装完可删除）。
+自动检测并接入 **OpenCode、T3 Code、Claude Code、Codex 与 Antigravity**，下载 **7 种语言共 30 条 SHA-256 校验原版完成语音**。开启新会话即可生效！（在线音效板现已支持 `⚡ 4-Agent Swarm` 多代理齐鸣、`🎯 Blind Quiz` 盲听配音测验以及 `#zh-cn/peon` 直达分享链接。）
 
 ---
 

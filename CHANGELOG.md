@@ -1,5 +1,20 @@
 # Changelog
 
+## v2.1.0 — 1-Command Install (Homebrew & uvx), Viral Soundboard & AppSec Hardening (2026-12-20)
+
+- **1-command distribution (`Homebrew` & `uvx`):**
+  - Added zero-dependency Python packaging (`pyproject.toml` + `src/warcraft_sound`) and unified `warcraft-sound install` / `--version` / `auto-fetch <on|off>` CLI subcommands.
+  - Works via **Homebrew Tap** (`brew install timail/tap/warcraft-sound && warcraft-sound install`), **`uvx`** (`uvx --from git+https://github.com/timail/warcraft-research-complete warcraft-sound install`), or traditional `./scripts/install.sh` — with host-stable non-venv `python3` resolution so ephemeral `uvx` caches never leak into installed hooks.
+- **Interactive Babylon Soundboard v2.1 (`docs/index.html`):**
+  - Added **`⚡ 4-Agent Swarm`** button playing 4 distinct languages overlapping through Web Audio `DynamicsCompressorNode` (zero clipping).
+  - Added **`🎯 Blind Quiz`** (`#quiz`) 6-round Wordle-style ear test with `1–4`/`R`/`Space` keyboard controls, `localStorage` best streak, and shareable emoji scorecards.
+  - Added **shareable clip deep-links** (`#zh-cn/peon`, `#ru/undead`) with `🔗 Copy clip link`, **ghosted Missing Dub Bounty cards** pre-filling the issue form, optional contributor trophy badges (`🏆`), and 1-command install tabs.
+- **AppSec & enterprise hardening (`SECURITY.md`):**
+  - Pinned all GitHub Actions across `ci.yml`, `link-check.yml`, and `pages.yml` to immutable 40-character commit SHAs with `persist-credentials: false` and job-level permissions.
+  - Documented zero prompt/transcript capture in `SECURITY.md`; refactored OpenCode adapter to store only boolean flags (`hasParent`, `isT3Title`, `deleted`) in RAM instead of raw session titles.
+  - Persisted `"autoFetch": false` when installing with `--offline` / `--skip-fetch` (preventing retry storms behind corporate proxies); preferred macOS `/usr/bin/curl` for MDM Keychain CAs; skipped world-writable and untrusted PATH directories in `resolve_python3()`; hardened `fetch.py` with strict `urlsplit` validation and `--` option termination.
+  - Added `<meta http-equiv="Content-Security-Policy">`, removed inline event handlers, and enabled browser-native Fetch Subresource Integrity (`integrity: "sha256-..."`) in `docs/index.html`.
+
 ## v2.0.1 — Pre-Launch Polish: OG Cards, iOS Safari Audio, WSL2 & OpenCode Fixes (2026-12-20)
 
 - **Soundboard (`docs/index.html` + `assets/og-card.png`):** Added full OpenGraph & Twitter Card (`summary_large_image`) meta tags, iOS Safari `navigator.audioSession.type = "playback"` + silent-buffer unlock + `"interrupted"` state handling, live volume slider (`masterGain`), mobile 375px tap-target & `touch-action: manipulation` polish, and initial loading state on Spin button.

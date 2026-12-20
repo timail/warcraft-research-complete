@@ -1,0 +1,88 @@
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[project]
+name = "warcraft-sound"
+version = "2.1.0"
+description = "Babylon Mode Warcraft III 'Research complete' sound hooks for T3 Code, OpenCode, Claude Code, Codex, Antigravity & any CLI (zero daemons)."
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.9"
+authors = [{ name = "timail" }]
+keywords = [
+  "warcraft",
+  "warcraft-3",
+  "babylon",
+  "claude-code",
+  "codex",
+  "opencode",
+  "t3-code",
+  "antigravity",
+  "hooks",
+  "cli",
+  "audio",
+  "notification",
+]
+classifiers = [
+  "Development Status :: 5 - Production/Stable",
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "License :: OSI Approved :: MIT License",
+  "Operating System :: MacOS",
+  "Operating System :: POSIX :: Linux",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3 :: Only",
+  "Programming Language :: Python :: 3.9",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Software Development :: Build Tools",
+  "Topic :: Utilities",
+]
+dependencies = []
+
+[project.urls]
+Homepage = "https://timail.github.io/warcraft-research-complete/"
+Repository = "https://github.com/timail/warcraft-research-complete"
+Issues = "https://github.com/timail/warcraft-research-complete/issues"
+Changelog = "https://github.com/timail/warcraft-research-complete/blob/main/CHANGELOG.md"
+
+[project.scripts]
+warcraft-sound = "warcraft_sound.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/warcraft_sound"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"plugin.json" = "warcraft_sound/_bundle/plugin.json"
+"hooks.json" = "warcraft_sound/_bundle/hooks.json"
+"README.md" = "warcraft_sound/_bundle/README.md"
+"LICENSE" = "warcraft_sound/_bundle/LICENSE"
+"assets/logo.svg" = "warcraft_sound/_bundle/assets/logo.svg"
+"scripts" = "warcraft_sound/_bundle/scripts"
+"skills" = "warcraft_sound/_bundle/skills"
+"adapters" = "warcraft_sound/_bundle/adapters"
+
+[tool.hatch.build.targets.sdist]
+include = [
+  "/pyproject.toml",
+  "/plugin.json",
+  "/hooks.json",
+  "/README.md",
+  "/LICENSE",
+  "/CHANGELOG.md",
+  "/SECURITY.md",
+  "/src/warcraft_sound",
+  "/assets/logo.svg",
+  "/scripts",
+  "/skills",
+  "/adapters",
+]
+exclude = [
+  "**/__pycache__",
+  "**/*.pyc",
+  "**/*.pyo",
+  "**/.DS_Store",
+]

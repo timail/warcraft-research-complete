@@ -96,9 +96,37 @@ class TestCatalogIntegrity(unittest.TestCase):
     def test_plugin_and_hooks_json_valid(self) -> None:
         plugin = json.loads((REPO_ROOT / "plugin.json").read_text(encoding="utf-8"))
         hooks = json.loads((REPO_ROOT / "hooks.json").read_text(encoding="utf-8"))
+        pyproject = (REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")
+        pkg_init = (REPO_ROOT / "src" / "warcraft_sound" / "__init__.py").read_text(encoding="utf-8")
         self.assertEqual(plugin["name"], "warcraft-research-complete")
-        self.assertEqual(plugin["version"], "2.0.1")
+        self.assertEqual(plugin["version"], "2.1.0")
+        self.assertIn('version = "2.1.0"', pyproject)
+        self.assertIn('__version__ = "2.1.0"', pkg_init)
         self.assertIn("Stop", hooks["warcraft-research-complete"])
+
+    def test_soundboard_security_csp_sri_and_viral_features(self) -> None:
+        html = (REPO_ROOT / "docs" / "index.html").read_text(encoding="utf-8")
+        self.assertIn('http-equiv="Content-Security-Policy"', html)
+        self.assertIn("connect-src 'self' https://raw.githubusercontent.com", html)
+        self.assertNotIn("innerHTML", html)
+        self.assertIsNone(re.search(r"\son[a-z]+\s*=", html, re.IGNORECASE), "Inline event handler found in Soundboard HTML")
+        self.assertIn("opts.integrity = sri", html)
+        self.assertIn("createDynamicsCompressor", html)
+        self.assertIn("fireSwarm", html)
+        self.assertIn("enterQuiz", html)
+        self.assertIn("BOUNTIES", html)
+
+    def test_workflows_pinned_to_40_char_shas(self) -> None:
+        wf_dir = REPO_ROOT / ".github" / "workflows"
+        uses_re = re.compile(r"^\s*-?\s*uses:\s*([^\s#]+)", re.MULTILINE)
+        pinned_re = re.compile(r"^[^@]+@[0-9a-f]{40}$")
+        for wf in sorted(wf_dir.glob("*.yml")):
+            text = wf.read_text(encoding="utf-8")
+            uses = uses_re.findall(text)
+            self.assertTrue(uses, f"No uses: found in {wf.name}")
+            for ref in uses:
+                self.assertRegex(ref, pinned_re, f"Unpinned Action in {wf.name}: {ref}")
+            self.assertIn("persist-credentials: false", text, f"Missing persist-credentials: false in {wf.name}")
 
 
 class TestBabylonAndHookLogic(unittest.TestCase):
@@ -516,11 +544,13 @@ class TestMultiProviderInstallerAndCLI(unittest.TestCase):
             self.assertIn(str(app_dir / "scripts" / "play-sound.py"), agy_cmd)
             self.assertIn("--source antigravity", agy_cmd)
 
-            # Verify re-running install.sh --only claude --skip-fetch preserves existing user config.json!
+            # Verify re-running install.sh --only claude --skip-fetch preserves existing user config.json and persists autoFetch=false!
             self.cfg.write_text(json.dumps({"language": "ru", "faction": "undead"}), encoding="utf-8")
             rc_keep = INSTALLER.main(["--only", "claude", "--skip-fetch", "--quiet"])
             self.assertEqual(rc_keep, 0)
-            self.assertEqual(json.loads(self.cfg.read_text(encoding="utf-8"))["language"], "ru")
+            cfg_after_offline = json.loads(self.cfg.read_text(encoding="utf-8"))
+            self.assertEqual(cfg_after_offline["language"], "ru")
+            self.assertIs(cfg_after_offline["autoFetch"], False)
 
             # Verify --faction alone updates ONLY faction without resetting language back to babylon!
             rc_fac = INSTALLER.main(["--only", "claude", "--faction", "orc", "--skip-fetch", "--quiet"])
@@ -528,6 +558,34 @@ class TestMultiProviderInstallerAndCLI(unittest.TestCase):
             cfg_after_fac = json.loads(self.cfg.read_text(encoding="utf-8"))
             self.assertEqual(cfg_after_fac["language"], "ru")
             self.assertEqual(cfg_after_fac["faction"], "orc")
+
+            # Verify unified CLI `warcraft-sound --version`, `auto-fetch`, and `install --dry-run`
+            ver_res = subprocess.run(
+                [sys.executable, str(SCRIPTS_DIR / "wrc_cli.py"), "--version"],
+                env=self.env,
+                text=True,
+                capture_output=True,
+            )
+            self.assertEqual(ver_res.returncode, 0)
+            self.assertIn("2.1.0", ver_res.stdout)
+
+            af_res = subprocess.run(
+                [sys.executable, str(SCRIPTS_DIR / "wrc_cli.py"), "auto-fetch", "on"],
+                env=self.env,
+                text=True,
+                capture_output=True,
+            )
+            self.assertEqual(af_res.returncode, 0)
+            self.assertIs(json.loads(self.cfg.read_text(encoding="utf-8"))["autoFetch"], True)
+
+            dry_res = subprocess.run(
+                [sys.executable, str(SCRIPTS_DIR / "wrc_cli.py"), "install", "--dry-run"],
+                env=self.env,
+                text=True,
+                capture_output=True,
+            )
+            self.assertEqual(dry_res.returncode, 0)
+            self.assertIn("dry-run", dry_res.stdout)
 
             # Verify --uninstall --skip opencode preserves core app & shim
             rc_partial_u = INSTALLER.main(["--uninstall", "--skip", "opencode"])
@@ -635,6 +693,83 @@ cleanup();
 
 
 class TestResilientFetcher(unittest.TestCase):
+    def test_strict_url_validation_and_option_terminator(self) -> None:
+        self.assertEqual(FETCH.validate_download_url("https://raw.githubusercontent.com/a/b/c.wav"), "https")
+        self.assertEqual(FETCH.validate_download_url("http://127.0.0.1:8080/a.wav"), "http")
+        self.assertEqual(FETCH.validate_download_url("http://localhost:8080/a.wav"), "http")
+        for bad in (
+            "http://example.com/a.wav",
+            "http://localhost:80@evil.com/a.wav",
+            "https://user:pass@raw.githubusercontent.com/a.wav",
+            "https://raw.githubusercontent.com/a.wav\r\nX-Test: 1",
+            "file:///etc/passwd",
+            "ftp://example.com/a.wav",
+        ):
+            with self.assertRaises(RuntimeError, msg=f"Should reject unsafe URL: {bad}"):
+                FETCH.validate_download_url(bad)
+
+        # `--` must stop option parsing so malicious config tokens cannot inject `--dest`
+        with self.assertRaises(SystemExit):
+            FETCH.main(["--quiet", "--", "--dest"])
+
+    def test_world_writable_path_rejected_and_autofetch_respected(self) -> None:
+        import stat
+        import wrc_core as core
+
+        if os.name != "nt":
+            with tempfile.TemporaryDirectory() as td:
+                os.chmod(td, 0o777)
+                self.assertTrue(core._is_unsafe_path_dir(td))
+                fake_py = Path(td) / "python3"
+                fake_py.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+                os.chmod(fake_py, 0o755)
+                self.assertFalse(core.is_usable_python3(str(fake_py)))
+                # Symlink inside a safe dir pointing into a world-writable dir must also be rejected
+                with tempfile.TemporaryDirectory() as safe_td:
+                    os.chmod(safe_td, 0o755)
+                    link_py = Path(safe_td) / "python3"
+                    link_py.symlink_to(fake_py)
+                    self.assertFalse(core.is_usable_python3(str(link_py)))
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            empty_home = root / "empty_home"
+            empty_home.mkdir()
+            with mock.patch.dict(
+                os.environ,
+                {
+                    "HOME": str(empty_home),
+                    "XDG_DATA_HOME": str(root / "empty_data"),
+                    "WARCRAFT_NOTIFY_STATE_DIR": str(root / "state"),
+                },
+            ):
+                with mock.patch.object(core, "trigger_background_fetch") as mock_fetch:
+                    cfg = dict(core.DEFAULT_CONFIG, autoFetch=False)
+                    played, *_ = core.execute_play(cfg, core.load_catalog(), respect_cooldown=False)
+                    self.assertFalse(played)
+                    mock_fetch.assert_not_called()
+
+    def test_opencode_adapter_stores_no_raw_titles(self) -> None:
+        oc_src = (ADAPTERS_DIR / "opencode" / "warcraft-research-complete.js").read_text(encoding="utf-8")
+        self.assertNotIn("next.title =", oc_src)
+        self.assertIn("next.isT3Title =", oc_src)
+
+    def test_python_package_cli_entrypoint(self) -> None:
+        src_path = str(REPO_ROOT / "src")
+        env = {**os.environ, "PYTHONPATH": src_path}
+        res = subprocess.run(
+            [sys.executable, "-m", "warcraft_sound.cli", "--version"],
+            env=env,
+            text=True,
+            capture_output=True,
+        )
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertIn("warcraft-sound 2.1.0", res.stdout)
+
+        # Also verify every force-include source in pyproject.toml exists cleanly
+        for rel in ("plugin.json", "hooks.json", "README.md", "LICENSE", "assets/logo.svg", "scripts", "skills", "adapters"):
+            self.assertTrue((REPO_ROOT / rel).exists(), f"Missing packaged path: {rel}")
+
     def test_partial_failure_and_retry_against_local_http(self) -> None:
         good_bytes = b"RIFF1234WAVEfmt fake-audio-payload"
         good_sha = hashlib.sha256(good_bytes).hexdigest()

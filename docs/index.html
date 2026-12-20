@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://raw.githubusercontent.com; media-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none';" />
   <title>Warcraft Research Complete — Babylon Mode Soundboard</title>
   <meta name="description" content="Warcraft III 'Research complete' in Babylon Mode — zero-daemon native hooks for T3 Code, OpenCode (open models), Claude Code, Codex, Antigravity &amp; any CLI." />
   <meta name="theme-color" content="#080d1a" />
@@ -10,13 +11,13 @@
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://timail.github.io/warcraft-research-complete/" />
   <meta property="og:title" content="Warcraft Research Complete — Babylon Mode Soundboard" />
-  <meta property="og:description" content="Spin Babylon Mode: authentic Warcraft III completion voice lines in 7 languages (30 clips) — zero-daemon native hooks for T3 Code, OpenCode, Claude Code, Codex &amp; Antigravity." />
+  <meta property="og:description" content="Spin Babylon Mode, trigger a 4-Agent Swarm, or take the Blind Dub Quiz: authentic Warcraft III completion voice lines in 7 languages (30 SHA-256 verified clips)." />
   <meta property="og:image" content="https://timail.github.io/warcraft-research-complete/og-card.png" />
   <meta property="og:image:width" content="1280" />
   <meta property="og:image:height" content="640" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Warcraft Research Complete — Babylon Mode Soundboard" />
-  <meta name="twitter:description" content="Spin Babylon Mode: authentic Warcraft III completion voice lines in 7 languages for coding agents (zero daemons)." />
+  <meta name="twitter:description" content="Spin Babylon Mode, fire a 4-Agent Swarm, or test your ear in 7 Warcraft III dubs — zero-daemon coding agent hooks." />
   <meta name="twitter:image" content="https://timail.github.io/warcraft-research-complete/og-card.png" />
   <link rel="icon" type="image/svg+xml" href="./logo.svg" />
   <link rel="apple-touch-icon" href="./og-card.png" />
@@ -34,6 +35,7 @@
       --text: #edf2ff;
       --muted: #93a4c7;
       --ok: #34d399;
+      --err: #f87171;
       --warn: #fbbf24;
       --radius: 14px;
     }
@@ -117,7 +119,7 @@
       background: linear-gradient(180deg, rgba(22, 34, 61, 0.92), rgba(16, 25, 46, 0.96));
       border: 1px solid var(--border);
       border-radius: 20px;
-      padding: 28px 22px 24px;
+      padding: 26px 22px 22px;
       text-align: center;
       box-shadow: 0 20px 55px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.06);
       position: relative;
@@ -129,19 +131,28 @@
       box-shadow: 0 0 0 1px var(--gold-glow), 0 20px 55px rgba(0, 0, 0, 0.52), 0 0 38px var(--arcane-glow);
     }
 
+    .stage-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+    }
+
     .spin-btn {
       appearance: none;
       border: 2px solid var(--gold);
       background: linear-gradient(180deg, #274072 0%, #16284c 100%);
       color: #fff8e1;
-      font-size: clamp(1.1rem, 2.8vw, 1.35rem);
+      font-size: clamp(1.05rem, 2.7vw, 1.3rem);
       font-weight: 700;
       letter-spacing: 0.02em;
-      padding: 16px 34px;
+      padding: 15px 30px;
       border-radius: 999px;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
+      justify-content: center;
       gap: 10px;
       box-shadow: 0 8px 26px rgba(0, 0, 0, 0.45), 0 0 24px var(--gold-glow);
       transition: transform 0.12s ease, box-shadow 0.2s ease, filter 0.15s ease;
@@ -157,11 +168,69 @@
     .spin-btn:active { transform: translateY(1px) scale(0.985); }
     .spin-btn:disabled { opacity: 0.65; cursor: wait; transform: none; }
 
+    .mode-row {
+      margin-top: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .mode-btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.045);
+      color: var(--text);
+      font-size: 0.85rem;
+      font-weight: 600;
+      padding: 8px 14px;
+      min-height: 38px;
+      border-radius: 999px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: border-color 0.14s ease, background 0.14s ease, transform 0.1s ease;
+    }
+
+    .mode-btn:hover:not(:disabled) {
+      border-color: var(--arcane);
+      background: rgba(56, 189, 248, 0.12);
+      transform: translateY(-1px);
+    }
+
+    .mode-btn.swarm {
+      border-color: rgba(245, 185, 66, 0.5);
+      color: #fde68a;
+      background: rgba(245, 185, 66, 0.1);
+    }
+
+    .mode-btn.swarm:hover:not(:disabled) {
+      border-color: var(--gold);
+      background: rgba(245, 185, 66, 0.2);
+    }
+
+    .mode-btn.active {
+      border-color: var(--arcane);
+      background: rgba(56, 189, 248, 0.2);
+      color: #e0f2fe;
+    }
+
+    .mode-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      transform: none;
+    }
+
     @media (max-width: 480px) {
       .spin-btn {
         width: 100%;
-        justify-content: center;
         padding: 14px 20px;
+      }
+      .mode-row .mode-btn {
+        flex: 1 1 auto;
+        justify-content: center;
       }
     }
 
@@ -183,7 +252,7 @@
     }
 
     .now-playing {
-      margin: 22px auto 12px;
+      margin: 20px auto 10px;
       min-height: 112px;
       display: flex;
       flex-direction: column;
@@ -214,9 +283,10 @@
 
     .pill.gold { border-color: rgba(245, 185, 66, 0.45); color: #fde68a; background: rgba(245, 185, 66, 0.1); }
     .pill.blue { border-color: rgba(56, 189, 248, 0.45); color: #bae6fd; background: rgba(56, 189, 248, 0.1); }
+    .pill.ok { border-color: rgba(52, 211, 153, 0.45); color: #a7f3d0; background: rgba(52, 211, 153, 0.1); }
 
     .np-quote {
-      font-size: clamp(1.35rem, 4vw, 2rem);
+      font-size: clamp(1.3rem, 4vw, 1.95rem);
       font-weight: 800;
       color: #ffffff;
       margin: 2px 0 0;
@@ -227,6 +297,7 @@
       font-size: 0.94rem;
       color: var(--muted);
       min-height: 1.4em;
+      max-width: 720px;
     }
 
     .bars {
@@ -258,6 +329,89 @@
     @keyframes bounce {
       from { height: 4px; }
       to { height: 18px; }
+    }
+
+    .quiz-panel {
+      margin: 14px auto 6px;
+      max-width: 620px;
+      background: rgba(8, 13, 26, 0.65);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: 14px;
+      padding: 14px;
+      display: none;
+    }
+
+    .quiz-panel.open { display: block; }
+
+    .quiz-options {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    @media (max-width: 480px) {
+      .quiz-options { grid-template-columns: 1fr; }
+    }
+
+    .quiz-opt {
+      appearance: none;
+      text-align: left;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      min-height: 44px;
+      color: var(--text);
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      transition: border-color 0.12s ease, background 0.12s ease;
+    }
+
+    .quiz-opt:hover:not(:disabled) {
+      border-color: var(--arcane);
+      background: rgba(56, 189, 248, 0.12);
+    }
+
+    .quiz-opt.correct {
+      border-color: var(--ok);
+      background: rgba(52, 211, 153, 0.18);
+      color: #ecfdf5;
+    }
+
+    .quiz-opt.wrong {
+      border-color: var(--err);
+      background: rgba(248, 113, 113, 0.18);
+      color: #fef2f2;
+    }
+
+    .quiz-opt:disabled { cursor: default; }
+
+    .quiz-footer {
+      margin-top: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 0.84rem;
+      color: var(--muted);
+    }
+
+    .quiz-rounds {
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      font-size: 0.92rem;
+    }
+
+    .quiz-btns {
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: 6px;
     }
 
     .controls-row {
@@ -339,6 +493,12 @@
     }
 
     .tiny-btn:hover { border-color: var(--gold); color: #fde68a; }
+    .tiny-btn.active {
+      border-color: var(--gold);
+      background: rgba(245, 185, 66, 0.18);
+      color: #fde68a;
+      font-weight: 600;
+    }
 
     .pool-chips {
       display: flex;
@@ -393,8 +553,15 @@
       color: #041021;
     }
 
-    .cmd-box {
+    .install-tabs {
       margin-top: 14px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .cmd-box {
+      margin-top: 8px;
       display: flex;
       align-items: center;
       gap: 10px;
@@ -423,6 +590,7 @@
       color: #fde68a;
       border-radius: 8px;
       padding: 6px 12px;
+      min-height: 34px;
       font-size: 0.8rem;
       font-weight: 600;
       cursor: pointer;
@@ -501,6 +669,49 @@
       color: var(--muted);
     }
 
+    .trophy-badge {
+      font-size: 0.72rem;
+      padding: 1px 7px;
+      border-radius: 999px;
+      border: 1px solid rgba(52, 211, 153, 0.4);
+      background: rgba(52, 211, 153, 0.1);
+      color: #a7f3d0;
+      font-weight: 600;
+    }
+
+    .bounty-block {
+      margin-top: 22px;
+      padding-top: 16px;
+      border-top: 1px dashed rgba(245, 185, 66, 0.3);
+    }
+
+    .bounty-card {
+      text-align: left;
+      background: rgba(245, 185, 66, 0.04);
+      border: 1px dashed rgba(245, 185, 66, 0.38);
+      border-radius: 11px;
+      padding: 10px 12px;
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      text-decoration: none;
+      transition: border-color 0.14s ease, background 0.14s ease, transform 0.1s ease;
+    }
+
+    .bounty-card:hover {
+      border-color: var(--gold);
+      background: rgba(245, 185, 66, 0.11);
+      transform: translateY(-1px);
+      text-decoration: none;
+    }
+
+    .bounty-tag {
+      font-size: 0.72rem;
+      color: #fde68a;
+      font-weight: 600;
+    }
+
     .lang-group { margin-top: 16px; }
     .lang-group:first-child { margin-top: 4px; }
     .lang-title {
@@ -509,6 +720,7 @@
       color: #dbeafe;
       margin: 0 0 6px;
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       gap: 8px;
     }
@@ -546,7 +758,7 @@
 <body>
   <div class="wrap">
     <header>
-      <img class="logo" src="./logo.svg" onerror="this.onerror=null;this.src='../assets/logo.svg';" alt="Warcraft Research Complete" />
+      <img class="logo" id="logoImg" src="./logo.svg" alt="Warcraft Research Complete" />
       <h1>Warcraft Research Complete</h1>
       <p class="subtitle">
         <strong>Babylon Mode by default</strong> — zero-daemon native hooks playing authentic Warcraft III completion
@@ -563,11 +775,22 @@
     </header>
 
     <section class="stage" id="stage">
-      <button class="spin-btn" id="spinBtn" type="button" disabled>
-        <span aria-hidden="true">🎲</span>
-        <span id="spinBtnLabel">LOADING VOICES...</span>
-      </button>
-      <div class="spin-hint">Press <span class="kbd">Space</span> or tap to roll a different language every time (never repeats twice in a row)</div>
+      <div class="stage-actions">
+        <button class="spin-btn" id="spinBtn" type="button" disabled>
+          <span aria-hidden="true">🎲</span>
+          <span id="spinBtnLabel">LOADING VOICES...</span>
+        </button>
+      </div>
+
+      <div class="mode-row">
+        <button class="mode-btn swarm" id="swarmBtn" type="button" disabled>⚡ 4-Agent Swarm</button>
+        <button class="mode-btn" id="quizBtn" type="button" disabled>🎯 Blind Quiz</button>
+        <button class="mode-btn" id="shareClipBtn" type="button" disabled>🔗 Copy clip link</button>
+      </div>
+
+      <div class="spin-hint" id="spinHint">
+        Press <span class="kbd">Space</span> to spin Babylon Mode · try <strong>4-Agent Swarm</strong> or test your ear in <strong>Blind Quiz</strong>
+      </div>
 
       <div class="now-playing">
         <div class="np-meta" id="npMeta">
@@ -576,6 +799,19 @@
         <div class="np-quote" id="npQuote" aria-live="polite">Tap Spin to hear Babylon Mode</div>
         <div class="np-trans" id="npTrans">Zero background daemons · ~45 ms native hooks across coding agents</div>
         <div class="bars" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
+      </div>
+
+      <div class="quiz-panel" id="quizPanel" aria-label="Blind Babylon Dub Quiz">
+        <div class="quiz-options" id="quizOptions"></div>
+        <div class="quiz-footer">
+          <div class="quiz-rounds" id="quizRounds"></div>
+          <div class="quiz-btns">
+            <button class="tiny-btn" id="quizReplayBtn" type="button">🔁 Replay (R)</button>
+            <button class="tiny-btn" id="quizNextBtn" type="button" hidden>➡ Next (Space)</button>
+            <button class="copy-btn" id="quizShareBtn" type="button" hidden>📋 Share score</button>
+            <button class="tiny-btn" id="quizExitBtn" type="button">✖ Exit</button>
+          </div>
+        </div>
       </div>
 
       <div class="err-banner" id="errBanner" role="alert"></div>
@@ -594,26 +830,31 @@
 
     <section class="section">
       <div class="section-head">
-        <h2>Lowkey Option: Customize Language Pool (or Pick Just One)</h2>
+        <h2>Install in One Command (or Customize Your Language Pool)</h2>
         <div>
           <button class="tiny-btn" id="btnAll" type="button">All 7 (Babylon)</button>
           <button class="tiny-btn" id="btnTop3" type="button">EN + RU + ZH</button>
         </div>
       </div>
       <div class="pool-chips" id="poolChips"></div>
+      <div class="install-tabs" role="tablist" aria-label="Install method">
+        <button class="tiny-btn active" id="tabBrew" type="button" role="tab" aria-selected="true">Homebrew</button>
+        <button class="tiny-btn" id="tabUvx" type="button" role="tab" aria-selected="false">uvx (zero-clone)</button>
+        <button class="tiny-btn" id="tabGit" type="button" role="tab" aria-selected="false">git clone</button>
+      </div>
       <div class="cmd-box">
-        <code id="installCmd">git clone https://github.com/timail/warcraft-research-complete.git &amp;&amp; cd warcraft-research-complete &amp;&amp; ./scripts/install.sh</code>
+        <code id="installCmd">brew install timail/tap/warcraft-sound &amp;&amp; warcraft-sound install</code>
         <button class="copy-btn" id="copyBtn" type="button">Copy</button>
       </div>
       <details class="cli-drawer">
         <summary>Provider flags, T3 chime mute, Antigravity URL install &amp; universal CLI</summary>
         <pre id="cliDrawerPre"># Auto-detect all installed providers &amp; safely mute T3 built-in chime:
-./scripts/install.sh --mute-t3
+warcraft-sound install --mute-t3
 
 # Wire a single provider only (OpenCode / Claude Code / Codex / Antigravity):
-./scripts/install.sh --only opencode
-./scripts/install.sh --only claude
-./scripts/install.sh --only codex
+warcraft-sound install --only opencode
+warcraft-sound install --only claude
+warcraft-sound install --only codex
 
 # Standalone Antigravity CLI/App via GitHub URL:
 agy plugin install https://github.com/timail/warcraft-research-complete
@@ -648,33 +889,101 @@ warcraft-sound sync &amp;&amp; warcraft-sound doctor</pre>
         <a href="https://github.com/timail/warcraft-research-complete/blob/main/docs/README.ru.md" target="_blank" rel="noopener">Русский</a> ·
         <a href="https://github.com/timail/warcraft-research-complete/blob/main/docs/README.zh-cn.md" target="_blank" rel="noopener">简体中文</a>
       </p>
-      <p>Audio is streamed directly in-browser via Web Audio API from commit-pinned community archives (SHA-256 verified by the local installer). Warcraft III audio assets are &copy; Blizzard Entertainment.</p>
+      <p>Audio is streamed directly in-browser via Web Audio API from commit-pinned community archives with Fetch Subresource Integrity (SHA-256 verified in-browser and by the local installer). Warcraft III audio assets are &copy; Blizzard Entertainment.</p>
     </footer>
   </div>
 
   <script>
+    const REPO_ISSUES_URL = "https://github.com/timail/warcraft-research-complete/issues/new";
+    const QUIZ_LENGTH = 6;
+    const BOUNTIES = [
+      { flag: "🇪🇸", code: "es", name: "Spanish", quote: "¡Investigación completada!", detail: "Locked in ready-only — unlock ES completions" },
+      { flag: "🇵🇱", code: "pl", name: "Polish", quote: "Badania zakończone.", detail: "Locked in ready-only — unlock PL completions" },
+      { flag: "🇰🇷", code: "ko", name: "Korean", quote: "업그레이드 완료.", detail: "Locked in ready-only — unlock KO completions" },
+      { flag: "🇮🇹", code: "it", name: "Italian", quote: "Ricerca completata.", detail: "0/8 clips — first IT completion unlocks Babylon" },
+      { flag: "🇹🇼", code: "zh-tw", name: "Traditional Chinese", quote: "研發完成。", detail: "0/8 clips — 2002 Taiwan dub wanted" },
+      { flag: "🇧🇷", code: "pt-br", name: "PT-BR / CS Upgrade", quote: "Pesquisa concluída!", detail: "Upgrade 1/8 → 8/8 faction announcers" },
+    ];
+
     const state = {
       catalog: null,
       audioCtx: null,
       masterGain: null,
+      compressor: null,
       resumePromise: null,
-      currentSource: null,
+      activeSources: new Set(),
       playToken: 0,
       bufferCache: new Map(),
+      pendingBuffers: new Map(),
       activePool: new Set(),
       completeLangs: [],
       lastLang: "",
       volume: 0.75,
       history: [],
+      currentClip: null,
+      pendingDeepLink: null,
+      installMethod: "brew",
+      quiz: {
+        active: false,
+        answered: false,
+        targetLang: "",
+        targetVoice: "",
+        options: [],
+        streak: 0,
+        bestStreak: 0,
+        rounds: [],
+        askedLangs: [],
+      },
     };
 
     const $ = (id) => document.getElementById(id);
+
+    const logoImg = $("logoImg");
+    logoImg.addEventListener("error", () => {
+      logoImg.src = "../assets/logo.svg";
+    }, { once: true });
+    if (logoImg.complete && logoImg.naturalWidth === 0) {
+      logoImg.src = "../assets/logo.svg";
+    }
 
     function el(tag, className, text) {
       const node = document.createElement(tag);
       if (className) node.className = className;
       if (text !== undefined && text !== null) node.textContent = String(text);
       return node;
+    }
+
+    function hexToSri(hex) {
+      if (typeof hex !== "string" || !/^[0-9a-fA-F]{64}$/.test(hex)) return null;
+      let bin = "";
+      for (let i = 0; i < 64; i += 2) {
+        bin += String.fromCharCode(parseInt(hex.slice(i, i + 2), 16));
+      }
+      return `sha256-${btoa(bin)}`;
+    }
+
+    function loadBestStreak() {
+      try {
+        const raw = Number(localStorage.getItem("wrc_quiz_best") || "0");
+        return Number.isFinite(raw) && raw > 0 ? Math.floor(raw) : 0;
+      } catch (_) {
+        return 0;
+      }
+    }
+
+    function saveBestStreak(n) {
+      try {
+        localStorage.setItem("wrc_quiz_best", String(n));
+      } catch (_) {}
+    }
+
+    function shuffle(arr) {
+      const copy = arr.slice();
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
     }
 
     function ensureAudioCtx() {
@@ -689,6 +998,13 @@ warcraft-sound sync &amp;&amp; warcraft-sound doctor</pre>
         state.masterGain = state.audioCtx.createGain();
         state.masterGain.gain.value = state.volume;
         state.masterGain.connect(state.audioCtx.destination);
+        state.compressor = state.audioCtx.createDynamicsCompressor();
+        state.compressor.threshold.value = -16;
+        state.compressor.knee.value = 18;
+        state.compressor.ratio.value = 6;
+        state.compressor.attack.value = 0.003;
+        state.compressor.release.value = 0.15;
+        state.compressor.connect(state.masterGain);
         // Unlock iOS Safari Web Audio inside the synchronous user gesture before async fetch()
         try {
           const silent = state.audioCtx.createBuffer(1, 1, 22050);
@@ -704,15 +1020,35 @@ warcraft-sound sync &amp;&amp; warcraft-sound doctor</pre>
       return state.audioCtx;
     }
 
-    async function decodeUrl(url) {
+    function stopAllSources() {
+      for (const src of Array.from(state.activeSources)) {
+        try { src.stop(); } catch (_) {}
+        state.activeSources.delete(src);
+      }
+      $("stage").classList.remove("playing");
+    }
+
+    async function decodeUrl(url, sha256) {
       if (state.bufferCache.has(url)) return state.bufferCache.get(url);
-      const res = await fetch(url, { mode: "cors" });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const arr = await res.arrayBuffer();
-      const ctx = ensureAudioCtx();
-      const decoded = await ctx.decodeAudioData(arr.slice(0));
-      state.bufferCache.set(url, decoded);
-      return decoded;
+      if (state.pendingBuffers.has(url)) return state.pendingBuffers.get(url);
+      const task = (async () => {
+        const opts = { mode: "cors" };
+        const sri = hexToSri(sha256);
+        if (sri) opts.integrity = sri;
+        const res = await fetch(url, opts);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const arr = await res.arrayBuffer();
+        const ctx = ensureAudioCtx();
+        const decoded = await ctx.decodeAudioData(arr.slice(0));
+        state.bufferCache.set(url, decoded);
+        return decoded;
+      })();
+      state.pendingBuffers.set(url, task);
+      try {
+        return await task;
+      } finally {
+        state.pendingBuffers.delete(url);
+      }
     }
 
     function findVoiceButton(lcode, vkey) {
@@ -722,36 +1058,81 @@ warcraft-sound sync &amp;&amp; warcraft-sound doctor</pre>
       return null;
     }
 
-    async function playVoice(lcode, vkey, btnEl = null) {
+    function pushHistory(label) {
+      state.history.unshift(label);
+      state.history = state.history.slice(0, 6);
+      $("history").replaceChildren(...state.history.map((item) => el("span", "hist-chip", item)));
+    }
+
+    function setHashSilently(hashVal) {
+      try {
+        const url = hashVal ? `#${hashVal}` : window.location.pathname + window.location.search;
+        window.history.replaceState(null, "", url);
+      } catch (_) {}
+    }
+
+    function updateShareClipButton() {
+      const btn = $("shareClipBtn");
+      const canShare = Boolean(state.currentClip) && (!state.quiz.active || state.quiz.answered);
+      btn.disabled = !canShare;
+      if (canShare) {
+        const { lcode, vkey } = state.currentClip;
+        const flag = state.catalog.languages[lcode]?.flag || "";
+        btn.textContent = `🔗 Copy ${flag} ${lcode}/${vkey} link`.replace(/\s+/g, " ");
+      } else {
+        btn.textContent = "🔗 Copy clip link";
+      }
+    }
+
+    function showClipPreview(lcode, vkey, subtitleOverride = null) {
+      const lmeta = state.catalog.languages[lcode];
+      const vmeta = lmeta.voices[vkey];
+      const tierLabel = vmeta.tier === "research" ? "Research Complete" : (vmeta.tier === "work" ? "Work Complete" : "Unit Ready");
+      const pills = [
+        el("span", "pill gold", `${lmeta.flag || ""} ${lmeta.name} (${lcode})`.trim()),
+        el("span", "pill blue", vmeta.label),
+        el("span", "pill", tierLabel),
+      ];
+      if (vmeta.contributor || lmeta.contributor) {
+        pills.push(el("span", "pill ok", `🏆 ${vmeta.contributor || lmeta.contributor}`));
+      }
+      $("npMeta").replaceChildren(...pills);
+      $("npQuote").textContent = `\u201C${vmeta.quote}\u201D`;
+      $("npTrans").textContent = subtitleOverride !== null
+        ? subtitleOverride
+        : (vmeta.translation && vmeta.translation !== vmeta.quote
+          ? `\u201C${vmeta.translation}\u201D`
+          : "Authentic Warcraft III dub");
+    }
+
+    async function playVoice(lcode, vkey, btnEl = null, { updateHash = true, blind = false, keepQuiz = false } = {}) {
       const lmeta = state.catalog.languages[lcode];
       const vmeta = lmeta.voices[vkey];
       const stage = $("stage");
       const token = ++state.playToken;
       $("errBanner").textContent = "";
 
-      document.querySelectorAll(".voice-btn.active").forEach((b) => b.classList.remove("active"));
-      if (btnEl) btnEl.classList.add("active");
+      if (!blind && !keepQuiz && state.quiz.active) {
+        exitQuiz({ keepStage: true });
+      }
 
-      const tierLabel = vmeta.tier === "research" ? "Research Complete" : (vmeta.tier === "work" ? "Work Complete" : "Unit Ready");
-      const npMeta = $("npMeta");
-      npMeta.replaceChildren(
-        el("span", "pill gold", `${lmeta.flag || ""} ${lmeta.name} (${lcode})`.trim()),
-        el("span", "pill blue", vmeta.label),
-        el("span", "pill", tierLabel),
-      );
-      $("npQuote").textContent = `\u201C${vmeta.quote}\u201D`;
-      $("npTrans").textContent = vmeta.translation && vmeta.translation !== vmeta.quote
-        ? `\u201C${vmeta.translation}\u201D`
-        : "Authentic Warcraft III dub";
+      state.pendingDeepLink = null;
+      $("spinBtnLabel").textContent = "SPIN BABYLON MODE";
+      state.currentClip = { lcode, vkey };
+
+      document.querySelectorAll(".voice-btn.active").forEach((b) => b.classList.remove("active"));
+      if (!blind && !keepQuiz && btnEl) btnEl.classList.add("active");
+
+      if (!blind && !keepQuiz) {
+        showClipPreview(lcode, vkey);
+        if (updateHash) setHashSilently(`${lcode}/${vkey}`);
+      }
+      updateShareClipButton();
 
       try {
         const ctx = ensureAudioCtx();
-        if (state.currentSource) {
-          try { state.currentSource.stop(); } catch (_) {}
-          state.currentSource = null;
-        }
-        stage.classList.remove("playing");
-        const buf = await decodeUrl(vmeta.url);
+        stopAllSources();
+        const buf = await decodeUrl(vmeta.url, vmeta.sha256);
         if (token !== state.playToken) return;
         if (state.resumePromise) {
           await state.resumePromise;
@@ -761,28 +1142,48 @@ warcraft-sound sync &amp;&amp; warcraft-sound doctor</pre>
         src.buffer = buf;
         src.connect(state.masterGain || ctx.destination);
         src.onended = () => {
-          if (state.currentSource === src) {
-            stage.classList.remove("playing");
-            state.currentSource = null;
-          }
+          state.activeSources.delete(src);
+          if (state.activeSources.size === 0) stage.classList.remove("playing");
         };
-        state.currentSource = src;
+        state.activeSources.add(src);
         stage.classList.add("playing");
         src.start(0);
 
-        state.history.unshift(`${lmeta.flag || ""} ${lcode}/${vkey}`.trim());
-        state.history = state.history.slice(0, 6);
-        const histEl = $("history");
-        histEl.replaceChildren(...state.history.map((item) => el("span", "hist-chip", item)));
+        if (!blind) {
+          pushHistory(`${lmeta.flag || ""} ${lcode}/${vkey}`.trim());
+        }
       } catch (err) {
         if (token !== state.playToken) return;
         stage.classList.remove("playing");
-        $("errBanner").textContent = `Could not stream clip (${err.message}). Try another voice or check network access to GitHub.`;
+        $("errBanner").textContent = `Could not stream verified clip (${err.message}). Try another voice or check network access to GitHub.`;
       }
+    }
+
+    function pickRandomVoiceForLang(lcode) {
+      const lmeta = state.catalog.languages[lcode];
+      const completeEntries = Object.entries(lmeta.voices).filter(([, v]) => (v.event || "complete") === "complete");
+      const entries = completeEntries.length > 0 ? completeEntries : Object.entries(lmeta.voices);
+      const [vkey, vmeta] = entries[Math.floor(Math.random() * entries.length)];
+      return { lcode, lmeta, vkey, vmeta };
     }
 
     function spinBabylon() {
       if (!state.catalog) return;
+      if (state.pendingDeepLink) {
+        const { lcode, vkey } = state.pendingDeepLink;
+        state.pendingDeepLink = null;
+        playVoice(lcode, vkey, findVoiceButton(lcode, vkey));
+        return;
+      }
+      if (state.quiz.active) {
+        if (state.quiz.answered) {
+          nextQuizRound();
+        } else {
+          replayQuizClip();
+        }
+        return;
+      }
+
       const pool = Array.from(state.activePool);
       if (pool.length === 0) return;
 
@@ -793,13 +1194,260 @@ warcraft-sound sync &amp;&amp; warcraft-sound doctor</pre>
       }
       const chosenLang = candidates[Math.floor(Math.random() * candidates.length)];
       state.lastLang = chosenLang;
-
-      const lmeta = state.catalog.languages[chosenLang];
-      const completeEntries = Object.entries(lmeta.voices).filter(([, v]) => (v.event || "complete") === "complete");
-      const entries = completeEntries.length > 0 ? completeEntries : Object.entries(lmeta.voices);
-      const [vkey] = entries[Math.floor(Math.random() * entries.length)];
-
+      const { vkey } = pickRandomVoiceForLang(chosenLang);
       playVoice(chosenLang, vkey, findVoiceButton(chosenLang, vkey));
+    }
+
+    async function fireSwarm() {
+      if (!state.catalog) return;
+      if (state.quiz.active) exitQuiz({ keepStage: true });
+      state.pendingDeepLink = null;
+      setHashSilently("");
+      $("spinBtnLabel").textContent = "SPIN BABYLON MODE";
+      $("errBanner").textContent = "";
+
+      const stage = $("stage");
+      const token = ++state.playToken;
+      document.querySelectorAll(".voice-btn.active").forEach((b) => b.classList.remove("active"));
+
+      const pool = shuffle(Array.from(state.activePool));
+      for (const lc of shuffle(state.completeLangs)) {
+        if (pool.length >= 4) break;
+        if (!pool.includes(lc)) pool.push(lc);
+      }
+      const picks = pool.slice(0, 4).map((lc) => pickRandomVoiceForLang(lc));
+
+      $("npMeta").replaceChildren(
+        el("span", "pill gold", "⚡ 4-Agent Parallel Swarm"),
+        ...picks.map((p) => el("span", "pill blue", `${p.lmeta.flag || ""} ${p.lcode}/${p.vkey}`.trim())),
+      );
+      $("npQuote").textContent = "4 coding agents finished at once!";
+      $("npTrans").textContent = picks.map((p) => `${p.lmeta.flag || ""} \u201C${p.vmeta.quote}\u201D`).join(" · ");
+
+      try {
+        const ctx = ensureAudioCtx();
+        stopAllSources();
+        const settled = await Promise.allSettled(picks.map((p) => decodeUrl(p.vmeta.url, p.vmeta.sha256)));
+        if (token !== state.playToken) return;
+        if (state.resumePromise) {
+          await state.resumePromise;
+          if (token !== state.playToken) return;
+        }
+
+        const decodedPicks = [];
+        settled.forEach((res, idx) => {
+          if (res.status === "fulfilled") decodedPicks.push({ pick: picks[idx], buf: res.value });
+        });
+        if (decodedPicks.length === 0) throw new Error("All 4 swarm clips failed to fetch");
+
+        if (decodedPicks.length < picks.length) {
+          const okPicks = decodedPicks.map((d) => d.pick);
+          $("npMeta").replaceChildren(
+            el("span", "pill gold", `⚡ ${okPicks.length}-Agent Parallel Swarm`),
+            ...okPicks.map((p) => el("span", "pill blue", `${p.lmeta.flag || ""} ${p.lcode}/${p.vkey}`.trim())),
+          );
+          $("npTrans").textContent = okPicks.map((p) => `${p.lmeta.flag || ""} \u201C${p.vmeta.quote}\u201D`).join(" · ");
+        }
+
+        const baseTime = ctx.currentTime + 0.03;
+        let offset = 0;
+        stage.classList.add("playing");
+        decodedPicks.forEach(({ buf }, idx) => {
+          const src = ctx.createBufferSource();
+          src.buffer = buf;
+          src.connect(state.compressor || state.masterGain || ctx.destination);
+          src.onended = () => {
+            state.activeSources.delete(src);
+            if (state.activeSources.size === 0) stage.classList.remove("playing");
+          };
+          state.activeSources.add(src);
+          src.start(baseTime + offset);
+          offset += 0.27 + (idx % 2 === 0 ? 0.06 : 0.03) + Math.random() * 0.05;
+        });
+
+        state.currentClip = { lcode: decodedPicks[0].pick.lcode, vkey: decodedPicks[0].pick.vkey };
+        updateShareClipButton();
+        pushHistory(`⚡ ${decodedPicks.map(({ pick }) => pick.lmeta.flag || pick.lcode).join("")}`);
+      } catch (err) {
+        if (token !== state.playToken) return;
+        stage.classList.remove("playing");
+        $("errBanner").textContent = `Swarm failed (${err.message}). Check network access to GitHub.`;
+      }
+    }
+
+    function renderQuizHeader() {
+      const q = state.quiz;
+      const roundNum = Math.min(q.rounds.length + (q.answered ? 0 : 1), QUIZ_LENGTH);
+      $("npMeta").replaceChildren(
+        el("span", "pill blue", `🎯 Blind Quiz · Round ${roundNum}/${QUIZ_LENGTH}`),
+        el("span", "pill gold", `🔥 Streak: ${q.streak}`),
+        el("span", "pill ok", `🏆 Best: ${q.bestStreak}`),
+      );
+    }
+
+    function renderQuizFooter() {
+      const q = state.quiz;
+      const roundsEl = $("quizRounds");
+      const chips = q.rounds.map((r) => el("span", "", `${r.ok ? "🟩" : "🟥"}${r.flag}`));
+      for (let i = q.rounds.length; i < QUIZ_LENGTH; i++) {
+        chips.push(el("span", "", "⬜"));
+      }
+      roundsEl.replaceChildren(...chips);
+
+      const finished = q.rounds.length >= QUIZ_LENGTH && q.answered;
+      $("quizShareBtn").hidden = q.rounds.length === 0;
+      $("quizNextBtn").hidden = !q.answered;
+      $("quizNextBtn").textContent = finished ? "🔄 Play Again (Space)" : "➡ Next (Space)";
+    }
+
+    function renderQuizOptions() {
+      const q = state.quiz;
+      const wrap = $("quizOptions");
+      const nodes = q.options.map((lcode, idx) => {
+        const lmeta = state.catalog.languages[lcode];
+        const btn = el("button", "quiz-opt");
+        btn.type = "button";
+        btn.dataset.lang = lcode;
+        btn.append(
+          el("span", "kbd", String(idx + 1)),
+          el("span", "", lmeta.flag || ""),
+          el("span", "", `${lmeta.name} (${lmeta.nativeName})`),
+        );
+        btn.addEventListener("click", () => submitQuizAnswer(lcode));
+        return btn;
+      });
+      wrap.replaceChildren(...nodes);
+    }
+
+    function startQuizRound({ autoplay = true } = {}) {
+      const q = state.quiz;
+      if (q.rounds.length >= QUIZ_LENGTH) {
+        q.rounds = [];
+        q.askedLangs = [];
+      }
+      q.answered = false;
+
+      let pool = state.completeLangs.filter((lc) => !q.askedLangs.includes(lc));
+      if (pool.length === 0) {
+        q.askedLangs = [];
+        pool = state.completeLangs.slice();
+      }
+      const targetLang = pool[Math.floor(Math.random() * pool.length)];
+      q.askedLangs.push(targetLang);
+      const { vkey } = pickRandomVoiceForLang(targetLang);
+      q.targetLang = targetLang;
+      q.targetVoice = vkey;
+
+      const distractors = shuffle(state.completeLangs.filter((lc) => lc !== targetLang)).slice(0, 3);
+      q.options = shuffle([targetLang, ...distractors]);
+
+      renderQuizHeader();
+      $("npQuote").textContent = "\u201C???\u201D";
+      $("npTrans").textContent = autoplay
+        ? "Listen closely — which Warcraft III dub is this? (Keys 1–4, R to replay)"
+        : "Tap Replay (or Space) to hear Round 1 — guess the Warcraft III dub (Keys 1–4)";
+      renderQuizOptions();
+      renderQuizFooter();
+      updateShareClipButton();
+
+      if (autoplay) {
+        playVoice(targetLang, vkey, null, { updateHash: false, blind: true });
+      }
+    }
+
+    function replayQuizClip() {
+      const q = state.quiz;
+      if (!q.active || !q.targetLang || !q.targetVoice) return;
+      playVoice(q.targetLang, q.targetVoice, null, { updateHash: false, blind: !q.answered, keepQuiz: true });
+    }
+
+    function submitQuizAnswer(chosenLang) {
+      const q = state.quiz;
+      if (!q.active || q.answered) return;
+      q.answered = true;
+
+      const ok = chosenLang === q.targetLang;
+      const targetMeta = state.catalog.languages[q.targetLang];
+      const vmeta = targetMeta.voices[q.targetVoice];
+
+      if (ok) {
+        q.streak += 1;
+        if (q.streak > q.bestStreak) {
+          q.bestStreak = q.streak;
+          saveBestStreak(q.bestStreak);
+        }
+      } else {
+        q.streak = 0;
+      }
+      q.rounds.push({ ok, flag: targetMeta.flag || q.targetLang, lcode: q.targetLang });
+
+      document.querySelectorAll("#quizOptions .quiz-opt").forEach((btn) => {
+        btn.disabled = true;
+        if (btn.dataset.lang === q.targetLang) btn.classList.add("correct");
+        else if (btn.dataset.lang === chosenLang && !ok) btn.classList.add("wrong");
+      });
+
+      renderQuizHeader();
+      const verdict = ok ? "✅ Nailed it!" : `❌ That was ${targetMeta.flag || ""} ${targetMeta.name}!`;
+      $("npQuote").textContent = `${targetMeta.flag || ""} \u201C${vmeta.quote}\u201D`;
+      const tr = vmeta.translation && vmeta.translation !== vmeta.quote ? ` — \u201C${vmeta.translation}\u201D` : "";
+      $("npTrans").textContent = `${verdict} (${vmeta.label}${tr})`;
+
+      state.currentClip = { lcode: q.targetLang, vkey: q.targetVoice };
+      renderQuizFooter();
+      updateShareClipButton();
+    }
+
+    function nextQuizRound() {
+      if (!state.quiz.active) return;
+      startQuizRound({ autoplay: true });
+    }
+
+    function enterQuiz({ autoplay = true } = {}) {
+      if (!state.catalog) return;
+      stopAllSources();
+      state.pendingDeepLink = null;
+      $("spinBtnLabel").textContent = "SPIN BABYLON MODE";
+      state.quiz.active = true;
+      state.quiz.bestStreak = Math.max(state.quiz.bestStreak, loadBestStreak());
+      state.quiz.streak = 0;
+      state.quiz.rounds = [];
+      state.quiz.askedLangs = [];
+      $("quizBtn").classList.add("active");
+      $("quizPanel").classList.add("open");
+      $("spinHint").textContent = "Blind Quiz: press 1–4 to guess · R to replay · Space for next round";
+      setHashSilently("quiz");
+      startQuizRound({ autoplay });
+    }
+
+    function exitQuiz({ keepStage = false } = {}) {
+      if (!state.quiz.active) return;
+      state.quiz.active = false;
+      state.quiz.answered = false;
+      $("quizBtn").classList.remove("active");
+      $("quizPanel").classList.remove("open");
+      $("spinHint").textContent = "Press Space to spin Babylon Mode · try 4-Agent Swarm or test your ear in Blind Quiz";
+      if (window.location.hash === "#quiz") setHashSilently("");
+      if (!keepStage) {
+        stopAllSources();
+        $("npMeta").replaceChildren(el("span", "pill gold", "7 authentic completion languages · 30 clips"));
+        $("npQuote").textContent = "Tap Spin to hear Babylon Mode";
+        $("npTrans").textContent = "Zero background daemons · ~45 ms native hooks across coding agents";
+      }
+      updateShareClipButton();
+    }
+
+    function publicBaseUrl() {
+      return window.location.protocol.startsWith("http")
+        ? `${window.location.origin}${window.location.pathname}`
+        : "https://timail.github.io/warcraft-research-complete/";
+    }
+
+    function buildQuizShareText() {
+      const q = state.quiz;
+      const hits = q.rounds.filter((r) => r.ok).length;
+      const row = q.rounds.map((r) => `${r.ok ? "🟩" : "🟥"}${r.flag}`).join(" ");
+      return `🎲 Babylon Ear ${hits}/${q.rounds.length} (best streak: ${q.bestStreak})\n${row}\n${publicBaseUrl()}#quiz`;
     }
 
     function updateInstallCmd() {
@@ -816,16 +1464,24 @@ warcraft-sound sync &amp;&amp; warcraft-sound doctor</pre>
         $("poolSummary").textContent = `Pool: Babylon subset (${selected.join(", ")})`;
         flag = ` --langs ${selected.join(",")}`;
       }
-      $("installCmd").textContent =
-        `git clone https://github.com/timail/warcraft-research-complete.git && cd warcraft-research-complete && ./scripts/install.sh${flag}`;
+
+      if (state.installMethod === "brew") {
+        $("installCmd").textContent = `brew install timail/tap/warcraft-sound && warcraft-sound install${flag}`;
+      } else if (state.installMethod === "uvx") {
+        $("installCmd").textContent = `uvx --from git+https://github.com/timail/warcraft-research-complete warcraft-sound install${flag}`;
+      } else {
+        $("installCmd").textContent =
+          `git clone https://github.com/timail/warcraft-research-complete.git && cd warcraft-research-complete && ./scripts/install.sh${flag}`;
+      }
+
       $("cliDrawerPre").textContent = [
         "# Auto-detect all installed providers & safely mute T3 built-in chime:",
-        `./scripts/install.sh${flag} --mute-t3`,
+        `warcraft-sound install${flag} --mute-t3`,
         "",
         "# Wire a single provider only (OpenCode / Claude Code / Codex / Antigravity):",
-        `./scripts/install.sh --only opencode${flag}`,
-        `./scripts/install.sh --only claude${flag}`,
-        `./scripts/install.sh --only codex${flag}`,
+        `warcraft-sound install --only opencode${flag}`,
+        `warcraft-sound install --only claude${flag}`,
+        `warcraft-sound install --only codex${flag}`,
         "",
         "# Standalone Antigravity CLI/App via GitHub URL:",
         "agy plugin install https://github.com/timail/warcraft-research-complete",
@@ -836,6 +1492,17 @@ warcraft-sound sync &amp;&amp; warcraft-sound doctor</pre>
         "# Sync newly added providers later or run diagnostics:",
         "warcraft-sound sync && warcraft-sound doctor",
       ].join("\n");
+    }
+
+    function selectInstallMethod(method) {
+      state.installMethod = method;
+      const map = { brew: $("tabBrew"), uvx: $("tabUvx"), git: $("tabGit") };
+      for (const [key, btn] of Object.entries(map)) {
+        const isOn = key === method;
+        btn.classList.toggle("active", isOn);
+        btn.setAttribute("aria-selected", String(isOn));
+      }
+      if (state.catalog) updateInstallCmd();
     }
 
     function renderPoolChips() {
@@ -888,8 +1555,39 @@ warcraft-sound sync &amp;&amp; warcraft-sound doctor</pre>
       const top = el("div", "v-top");
       top.append(el("span", "", vmeta.label), el("span", "", badgeText));
       btn.append(top, el("div", "v-quote", vmeta.quote), el("div", "v-sub", subText));
+      if (vmeta.contributor) {
+        btn.append(el("span", "trophy-badge", `🏆 ${vmeta.contributor}`));
+      }
       btn.addEventListener("click", () => playVoice(lcode, vkey, btn));
       return btn;
+    }
+
+    function buildBountySection() {
+      const block = el("div", "bounty-block");
+      const title = el("div", "lang-title");
+      title.append(
+        el("span", "", "🔓"),
+        el("span", "", "Missing Dub Bounties — Claim a Language for Babylon Mode"),
+      );
+      const grid = el("div", "grid");
+      for (const b of BOUNTIES) {
+        const params = new URLSearchParams({
+          template: "new-voice.yml",
+          title: `[Voice]: ${b.name} (${b.code}) — ${b.quote}`,
+          lang: `${b.name} (${b.code})`,
+          faction: `Completion announcer — "${b.quote}"`,
+        });
+        const card = el("a", "bounty-card");
+        card.href = `${REPO_ISSUES_URL}?${params.toString()}`;
+        card.target = "_blank";
+        card.rel = "noopener";
+        const top = el("div", "v-top");
+        top.append(el("span", "", `🔒 ${b.flag} ${b.name}`), el("span", "bounty-tag", "Claim Bounty →"));
+        card.append(top, el("div", "v-quote", b.quote), el("div", "v-sub", b.detail));
+        grid.appendChild(card);
+      }
+      block.append(title, grid);
+      return block;
     }
 
     function renderGrids() {
@@ -906,6 +1604,9 @@ warcraft-sound sync &amp;&amp; warcraft-sound doctor</pre>
           const group = el("div", "lang-group");
           const title = el("div", "lang-title");
           title.append(el("span", "", lmeta.flag || ""), el("span", "", `${lmeta.name} (${lmeta.nativeName})`));
+          if (lmeta.contributor) {
+            title.append(el("span", "trophy-badge", `🏆 Unlocked by ${lmeta.contributor}`));
+          }
           const grid = el("div", "grid");
           for (const [vkey, vmeta] of comp) {
             grid.appendChild(
@@ -935,8 +1636,47 @@ warcraft-sound sync &amp;&amp; warcraft-sound doctor</pre>
         }
       }
 
+      completeNodes.push(buildBountySection());
       completeWrap.replaceChildren(...completeNodes);
       readyWrap.replaceChildren(...readyNodes);
+    }
+
+    function applyHashRoute({ autoplay = false } = {}) {
+      if (!state.catalog) return;
+      let raw = "";
+      try {
+        raw = decodeURIComponent((window.location.hash || "").replace(/^#/, "")).trim().toLowerCase();
+      } catch (_) {
+        return;
+      }
+      if (!raw) {
+        if (state.quiz.active) exitQuiz();
+        return;
+      }
+      if (raw === "quiz") {
+        enterQuiz({ autoplay });
+        return;
+      }
+      const parts = raw.split("/");
+      if (parts.length === 2) {
+        const [lcode, vkey] = parts;
+        const lmeta = state.catalog.languages[lcode];
+        if (lmeta && lmeta.voices && lmeta.voices[vkey]) {
+          if (state.quiz.active) exitQuiz({ keepStage: true });
+          const btn = findVoiceButton(lcode, vkey);
+          document.querySelectorAll(".voice-btn.active").forEach((b) => b.classList.remove("active"));
+          if (btn) btn.classList.add("active");
+          state.currentClip = { lcode, vkey };
+          updateShareClipButton();
+          if (autoplay) {
+            playVoice(lcode, vkey, btn, { updateHash: false });
+          } else {
+            state.pendingDeepLink = { lcode, vkey };
+            showClipPreview(lcode, vkey, `Shared clip ready — tap Play or press Space to hear ${lmeta.flag || ""} ${lmeta.name}!`);
+            $("spinBtnLabel").textContent = `PLAY ${lmeta.flag || ""} ${lcode.toUpperCase()}/${vkey.toUpperCase()}`.trim();
+          }
+        }
+      }
     }
 
     async function copyText(text) {
@@ -959,6 +1699,7 @@ warcraft-sound sync &amp;&amp; warcraft-sound doctor</pre>
     async function init() {
       let res = await fetch("./catalog.json");
       if (!res.ok) res = await fetch("../scripts/catalog.json");
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
       state.catalog = await res.json();
 
       state.completeLangs = Object.entries(state.catalog.languages)
@@ -970,14 +1711,86 @@ warcraft-sound sync &amp;&amp; warcraft-sound doctor</pre>
       renderGrids();
       updateInstallCmd();
       $("spinBtn").disabled = false;
+      $("swarmBtn").disabled = false;
+      $("quizBtn").disabled = false;
       $("spinBtnLabel").textContent = "SPIN BABYLON MODE";
+      applyHashRoute({ autoplay: false });
     }
 
     $("spinBtn").addEventListener("click", spinBabylon);
+    $("swarmBtn").addEventListener("click", fireSwarm);
+    $("quizBtn").addEventListener("click", () => {
+      if (state.quiz.active) exitQuiz();
+      else enterQuiz({ autoplay: true });
+    });
+    $("quizReplayBtn").addEventListener("click", replayQuizClip);
+    $("quizNextBtn").addEventListener("click", nextQuizRound);
+    $("quizExitBtn").addEventListener("click", () => exitQuiz());
+    $("quizShareBtn").addEventListener("click", async () => {
+      const btn = $("quizShareBtn");
+      try {
+        await copyText(buildQuizShareText());
+        btn.textContent = "✅ Score copied!";
+        setTimeout(() => { btn.textContent = "📋 Share score"; }, 1600);
+      } catch (_) {
+        btn.textContent = "Copy failed";
+        setTimeout(() => { btn.textContent = "📋 Share score"; }, 1600);
+      }
+    });
+
+    $("shareClipBtn").addEventListener("click", async () => {
+      if (!state.currentClip) return;
+      const btn = $("shareClipBtn");
+      const prev = btn.textContent;
+      const { lcode, vkey } = state.currentClip;
+      const link = `${publicBaseUrl()}#${lcode}/${vkey}`;
+      try {
+        await copyText(link);
+        btn.textContent = "✅ Link copied!";
+        setTimeout(() => { updateShareClipButton(); }, 1500);
+      } catch (_) {
+        btn.textContent = "Copy failed";
+        setTimeout(() => { btn.textContent = prev; }, 1500);
+      }
+    });
+
+    window.addEventListener("hashchange", () => applyHashRoute({ autoplay: false }));
+
     window.addEventListener("keydown", (e) => {
-      if (e.code !== "Space" || e.repeat) return;
+      if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
       const tag = e.target && e.target.tagName ? e.target.tagName.toUpperCase() : "";
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || tag === "SUMMARY" || tag === "A") return;
+
+      if (state.quiz.active) {
+        if (e.key >= "1" && e.key <= "4" && !state.quiz.answered) {
+          const idx = Number(e.key) - 1;
+          if (state.quiz.options[idx]) {
+            e.preventDefault();
+            submitQuizAnswer(state.quiz.options[idx]);
+          }
+          return;
+        }
+        if (e.key === "r" || e.key === "R") {
+          e.preventDefault();
+          replayQuizClip();
+          return;
+        }
+        if (e.code === "Space") {
+          const allowedSpaceBtns = new Set([$("spinBtn"), $("quizBtn"), $("quizNextBtn"), $("quizReplayBtn")]);
+          if (tag === "BUTTON" && !allowedSpaceBtns.has(e.target)) return;
+          e.preventDefault();
+          if (state.quiz.answered) nextQuizRound();
+          else replayQuizClip();
+          return;
+        }
+        if (e.key === "Escape") {
+          e.preventDefault();
+          exitQuiz();
+          return;
+        }
+      }
+
+      if (e.code !== "Space") return;
       if (tag === "BUTTON" && e.target !== $("spinBtn")) return;
       e.preventDefault();
       spinBabylon();
@@ -990,6 +1803,10 @@ warcraft-sound sync &amp;&amp; warcraft-sound doctor</pre>
         state.masterGain.gain.value = state.volume;
       }
     });
+
+    $("tabBrew").addEventListener("click", () => selectInstallMethod("brew"));
+    $("tabUvx").addEventListener("click", () => selectInstallMethod("uvx"));
+    $("tabGit").addEventListener("click", () => selectInstallMethod("git"));
 
     $("btnAll").addEventListener("click", () => {
       state.activePool = new Set(state.completeLangs);

@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <a href="https://timail.github.io/warcraft-research-complete/"><img src="https://img.shields.io/badge/%F0%9F%8E%B2_Try_Babylon_Soundboard_(2_sec)-f5b942?style=for-the-badge&amp;logoColor=080d1a" alt="Try Interactive Babylon Soundboard" /></a>
+  <a href="https://timail.github.io/warcraft-research-complete/"><img src="https://img.shields.io/badge/%F0%9F%8E%B2_Babylon_Soundboard_%C2%B7_4--Agent_Swarm_%C2%B7_Blind_Quiz-f5b942?style=for-the-badge&amp;logoColor=080d1a" alt="Try Interactive Babylon Soundboard" /></a>
 </p>
 
 <p align="center">
@@ -29,22 +29,25 @@
 
 ---
 
-## Quick Install (30 seconds — Babylon Mode out of the box)
+## Quick Install (1 Command — Babylon Mode Out of the Box)
 
 ```bash
-git clone https://github.com/timail/warcraft-research-complete.git
-cd warcraft-research-complete
+# Homebrew (macOS / Linux — recommended, puts `warcraft-sound` directly on PATH):
+brew install timail/tap/warcraft-sound
+warcraft-sound install
 
-# Auto-detects & wires T3 Code, OpenCode, Claude Code, Codex & Antigravity,
-# downloads 7 authentic completion languages (30 SHA-256 verified clips),
-# and installs the provider-neutral `warcraft-sound` CLI:
-./scripts/install.sh
+# Or zero-clone via uvx:
+uvx --from git+https://github.com/timail/warcraft-research-complete warcraft-sound install
+
+# Or from source:
+git clone https://github.com/timail/warcraft-research-complete.git
+cd warcraft-research-complete && ./scripts/install.sh
 
 # Optional: also silence T3 Code's built-in chime (only when all enabled T3 providers are hooked):
-./scripts/install.sh --mute-t3
+warcraft-sound install --mute-t3
 ```
 
-Start a new session or thread — **Tower of Babel unlocked.** *(Make sure `~/.local/bin` is on your `PATH` to run `warcraft-sound` from anywhere; you can delete the cloned folder.)*
+Auto-detects & wires **T3 Code, OpenCode, Claude Code, Codex & Antigravity**, downloads **7 authentic completion languages (30 SHA-256 verified clips)**, and installs the provider-neutral `warcraft-sound` CLI. Start a new session or thread — **Tower of Babel unlocked.** *(Try [the live Soundboard](https://timail.github.io/warcraft-research-complete/) for `⚡ 4-Agent Swarm`, `🎯 Blind Quiz`, and shareable `#zh-cn/peon` links!)*
 
 ---
 
@@ -133,6 +136,7 @@ Help expand Babylon Mode with **100% authentic** Blizzard WC3 *Research complete
 <details>
 <summary><strong>How it works under the hood (zero daemons, zero Blizzard binaries)</strong></summary>
 
+- **Privacy & supply-chain hardening ([`SECURITY.md`](SECURITY.md)):** Hooks **never** read, log, or transmit prompts, `last_assistant_message`, `transcript_path`, or raw session titles. Every audio clip is commit-SHA pinned and SHA-256 verified (both locally and via Fetch Subresource Integrity in the Soundboard); `--offline` / `--skip-fetch` sets `"autoFetch": false` for air-gapped or corporate-proxy hosts.
 - **Zero background daemons:** No `fswatch`/`watchdog` watchers, no reading T3's `statev2.sqlite` (avoiding `SQLITE_BUSY` backup contention like `t3code#58198`), no `.bashrc`/`.zshrc` edits. Every installed provider fires its own native completion hook (~45–50 ms on Apple Silicon) pointing at a single XDG core (`~/.local/share/warcraft-research-complete/app/`) with absolute Python paths safe for GUI apps (repo-root `hooks.json` stays relative so standalone `agy plugin install` also works).
 - **Zero-clobber hook merging:** Claude (`settings.json`) and Codex (`hooks.json`, Serde `deny_unknown_fields`-safe; T3 symlinks `~/.codex/hooks.json` into shadow homes automatically) are merged atomically with one-time backups and surgical `--wrc-managed` cleanup. Existing hooks and GNU Stow/chezmoi symlinks are preserved; corrupt JSON is never overwritten.
 - **No Bluetooth 30-second audio leak:** Unlike Electron's Web Audio `AudioContext` ([`t3code#54495`](https://github.com/pingdotgg/t3code/issues/54495)), detached `afplay` releases macOS Core Audio immediately when the 1–2s clip ends.

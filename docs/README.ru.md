@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <a href="https://timail.github.io/warcraft-research-complete/"><img src="https://img.shields.io/badge/%F0%9F%8E%B2_%D0%9F%D0%BE%D1%82%D1%8B%D0%BA%D0%B0%D1%82%D1%8C_Babylon_Soundboard_(2_%D1%81%D0%B5%D0%BA)-f5b942?style=for-the-badge&amp;logoColor=080d1a" alt="Потыкать Babylon Soundboard" /></a>
+  <a href="https://timail.github.io/warcraft-research-complete/"><img src="https://img.shields.io/badge/%F0%9F%8E%B2_Soundboard_%C2%B7_4--Agent_Swarm_%C2%B7_%D0%9A%D0%B2%D0%B8%D0%B7-f5b942?style=for-the-badge&amp;logoColor=080d1a" alt="Потыкать Babylon Soundboard" /></a>
 </p>
 
 <p align="center">
@@ -29,21 +29,25 @@
 
 ---
 
-## Быстрая установка (30 секунд — «Вавилон» из коробки)
+## Быстрая установка в 1 команду («Вавилон» из коробки)
 
 ```bash
-git clone https://github.com/timail/warcraft-research-complete.git
-cd warcraft-research-complete
+# Homebrew (macOS / Linux — сразу добавляет `warcraft-sound` в PATH):
+brew install timail/tap/warcraft-sound
+warcraft-sound install
 
-# Сам найдёт и подключит T3 Code, OpenCode, Claude Code, Codex и Antigravity,
-# скачает 7 языков (30 реальных реплик с проверкой SHA-256) и поставит `warcraft-sound`:
-./scripts/install.sh
+# Или без клонирования через uvx:
+uvx --from git+https://github.com/timail/warcraft-research-complete warcraft-sound install
+
+# Или из исходников:
+git clone https://github.com/timail/warcraft-research-complete.git
+cd warcraft-research-complete && ./scripts/install.sh
 
 # Опционально: заглушить штатный «дзынь» T3 (сработает, только если покрыты все активные провайдеры T3):
-./scripts/install.sh --mute-t3
+warcraft-sound install --mute-t3
 ```
 
-Открой новую сессию или тред — готово! *(Убедись, что `~/.local/bin` есть в `PATH`, чтобы вызывать `warcraft-sound` из любой папки; склонированную папку потом можно удалить.)*
+Сам найдёт и подключит **T3 Code, OpenCode, Claude Code, Codex и Antigravity**, скачает **7 языков (30 реальных реплик с проверкой SHA-256)** и поставит CLI `warcraft-sound`. Открой новую сессию или тред — готово! *(На [саундборде](https://timail.github.io/warcraft-research-complete/) есть кнопка `⚡ 4-Agent Swarm`, угадайка озвучек `🎯 Blind Quiz` и прямые ссылки на реплики вроде `#ru/undead`.)*
 
 ---
 
