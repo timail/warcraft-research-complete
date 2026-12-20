@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>Warcraft III "Research complete" in Babylon Mode</strong> — zero-daemon native hooks for
-  <strong>T3 Code</strong>, <strong>OpenCode</strong> (open models), <strong>Claude Code</strong>, <strong>Codex</strong>, <strong>Antigravity</strong> &amp; any CLI.<br/>
+  <strong>T3 Code</strong>, <strong>OpenCode</strong> (open models), <strong>Claude Code</strong>, <strong>Codex</strong>, <strong>Cursor</strong>, <strong>Antigravity</strong> &amp; <strong>zsh/fish</strong>.<br/>
   Every time your coding agent finishes a turn, an authentic <strong>Warcraft III</strong> voice announces completion in a <strong>different random language</strong> — never repeating twice in a row.
 </p>
 
@@ -47,7 +47,7 @@ cd warcraft-research-complete && ./scripts/install.sh
 warcraft-sound install --mute-t3
 ```
 
-Auto-detects & wires **T3 Code, OpenCode, Claude Code, Codex & Antigravity**, downloads **7 authentic completion languages (30 SHA-256 verified clips)**, and installs the provider-neutral `warcraft-sound` CLI. Start a new session or thread — **Tower of Babel unlocked.** *(Try [the live Soundboard](https://timail.github.io/warcraft-research-complete/) for `⚡ 4-Agent Swarm`, `🎯 Blind Quiz`, and shareable `#zh-cn/peon` links!)*
+Auto-detects & wires **T3 Code, OpenCode, Claude Code, Codex, Cursor & Antigravity**, downloads **7 authentic completion languages (30 SHA-256 verified clips)**, and installs the provider-neutral `warcraft-sound` CLI. Automatically stays silent during Zoom/Meet calls (`quietOnCalls: true`, 0 macOS permission prompts). Start a new session or thread — **Tower of Babel unlocked.** *(Try [the live Soundboard](https://timail.github.io/warcraft-research-complete/) for `⚡ 4-Agent Swarm`, `🎯 Blind Quiz`, and shareable `#zh-cn/peon` links!)*
 
 ---
 
@@ -58,17 +58,22 @@ Auto-detects & wires **T3 Code, OpenCode, Claude Code, Codex & Antigravity**, do
 | **OpenCode** *(Ollama, DeepSeek, Qwen, GLM)* | T3 Code & CLI | Dual v1/v2 plugin (`plugins/`) |
 | **Claude Code** | T3 Code & CLI | `Stop` (`~/.claude/settings.json`) |
 | **Codex** | T3 Code & CLI | `Stop` (`~/.codex/hooks.json`, zero TOML edits) |
+| **Cursor** | T3 Code & IDE | `stop` (`~/.cursor/hooks.json`, version 1) |
 | **Antigravity** | T3 Code & CLI | `Stop` plugin (`hooks.json` + `/warcraft-sound`) |
-| **Any CLI** *(Pi, Cursor, Gemini CLI, scripts)* | Anywhere | `warcraft-sound play` |
+| **Long shell builds** *(cargo, docker, pytest)* | `zsh` & `fish` | Opt-in `warcraft-sound shell-hook zsh\|fish` |
+| **Any CLI** *(Pi, Gemini CLI, scripts)* | Anywhere | `warcraft-sound play` |
 
 Manage everything anytime via `warcraft-sound`:
 
 ```bash
-warcraft-sound test                  # Spin Babylon Mode right now (ignores cooldown)
-warcraft-sound play                  # Universal one-shot trigger (for Pi, Cursor, scripts)
+warcraft-sound test                  # Spin Babylon Mode right now (ignores cooldown & quietOnCalls)
+warcraft-sound snooze 1h             # Pause alerts for 1 hour (auto-resumes; `snooze off` to cancel)
+warcraft-sound play                  # Universal one-shot trigger (respects quietOnCalls & cooldown)
 warcraft-sound list                  # Browse all languages, quotes & translations
 warcraft-sound sync                  # Auto-wire providers you add next week (no re-clone!)
 warcraft-sound doctor                # Verify Python, audio backend, clips, hooks & T3 coverage
+warcraft-sound shell-hook zsh        # Print opt-in zsh/fish snippet for commands >= 30s (no rc edits)
+warcraft-sound import ~/wc3-audio    # Offline SHA-256 import from local audio folder (zero network)
 warcraft-sound volume 0.5            # Adjust volume (0.0 – 1.0)
 warcraft-sound mute                  # Silence alerts (`warcraft-sound enable` to resume)
 ```
@@ -137,7 +142,8 @@ Help expand Babylon Mode with **100% authentic** Blizzard WC3 *Research complete
 <summary><strong>How it works under the hood (zero daemons, zero Blizzard binaries)</strong></summary>
 
 - **Privacy & supply-chain hardening ([`SECURITY.md`](SECURITY.md)):** Hooks **never** read, log, or transmit prompts, `last_assistant_message`, `transcript_path`, or raw session titles. Every audio clip is commit-SHA pinned and SHA-256 verified (both locally and via Fetch Subresource Integrity in the Soundboard); `--offline` / `--skip-fetch` sets `"autoFetch": false` for air-gapped or corporate-proxy hosts.
-- **Zero background daemons:** No `fswatch`/`watchdog` watchers, no reading T3's `statev2.sqlite` (avoiding `SQLITE_BUSY` backup contention like `t3code#58198`), no `.bashrc`/`.zshrc` edits. Every installed provider fires its own native completion hook (~45–50 ms on Apple Silicon) pointing at a single XDG core (`~/.local/share/warcraft-research-complete/app/`) with absolute Python paths safe for GUI apps (repo-root `hooks.json` stays relative so standalone `agy plugin install` also works).
+- **Meeting-safe by default (`quietOnCalls` + `snooze`):** Checks active microphone input via macOS `CoreAudio.framework` `ctypes` (`kAudioProcessPropertyIsRunningInput`, **0 TCC permission prompts**, zero false positives from music/YouTube on duplex headsets) or Linux `/proc/asound` + `pactl` (ignoring `.monitor` streams), so alerts never yell *"Work complete!"* mid-call. Toggle via `warcraft-sound quiet-on-calls off` or pause cleanly with `warcraft-sound snooze 30m`.
+- **Zero background daemons:** No `fswatch`/`watchdog` watchers, no reading T3's `statev2.sqlite` (avoiding `SQLITE_BUSY` backup contention like `t3code#58198`), no automatic `.bashrc`/`.zshrc` edits. Every installed provider fires its own native completion hook (`python3 -S -B`, ~37–45 ms on Apple Silicon) pointing at a single XDG core (`~/.local/share/warcraft-research-complete/app/`) with absolute Python paths safe for GUI apps (repo-root `hooks.json` stays relative so standalone `agy plugin install` also works).
 - **Zero-clobber hook merging:** Claude (`settings.json`) and Codex (`hooks.json`, Serde `deny_unknown_fields`-safe; T3 symlinks `~/.codex/hooks.json` into shadow homes automatically) are merged atomically with one-time backups and surgical `--wrc-managed` cleanup. Existing hooks and GNU Stow/chezmoi symlinks are preserved; corrupt JSON is never overwritten.
 - **No Bluetooth 30-second audio leak:** Unlike Electron's Web Audio `AudioContext` ([`t3code#54495`](https://github.com/pingdotgg/t3code/issues/54495)), detached `afplay` releases macOS Core Audio immediately when the 1–2s clip ends.
 - **Clean helper filtering:** Automatically skips T3 Code's internal title/commit generation across Antigravity (`t3-antigravity-text-*`), OpenCode (`"T3 Code *"`), Claude (`disableAllHooks`), and Codex (`features.hooks=false` / `features.codex_hooks=false`).

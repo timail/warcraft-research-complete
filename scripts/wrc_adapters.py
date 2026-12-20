@@ -30,7 +30,10 @@ SOURCE_ALIASES = {
     "claudeagent": "claude",
     "codex": "codex",
     "opencode": "opencode",
+    "cursor": "cursor",
+    "cursor-agent": "cursor",
     "cli": "cli",
+    "shell": "cli",
     "generic": "cli",
     "manual": "cli",
 }
@@ -54,6 +57,8 @@ def infer_source(payload: dict[str, Any], explicit_source: str | None = None) ->
         return resolve_explicit_source(explicit_source) or "cli"
     if any(k in payload for k in ("terminationReason", "rootConversationId", "conversationId", "fullyIdle", "workspacePaths")):
         return "antigravity"
+    if payload.get("hook_event_name") == "stop" or "generation_id" in payload:
+        return "cursor"
     if "hook_event_name" in payload:
         if "turn_id" in payload:
             return "codex"
@@ -67,11 +72,12 @@ def is_t3_internal_text_gen(payload: dict[str, Any]) -> bool:
     cwd = str(payload.get("cwd") or "")
     if "t3-antigravity-text-" in cwd:
         return True
-    ws_paths = payload.get("workspacePaths")
-    if isinstance(ws_paths, list):
-        for ws in ws_paths:
-            if "t3-antigravity-text-" in str(ws):
-                return True
+    for key in ("workspacePaths", "workspace_roots"):
+        ws_paths = payload.get(key)
+        if isinstance(ws_paths, list):
+            for ws in ws_paths:
+                if "t3-antigravity-text-" in str(ws):
+                    return True
     return False
 
 
@@ -130,6 +136,17 @@ def should_play_for_source(
             return False
         return True
 
+    if source == "cursor":
+        if is_t3_internal_text_gen(payload):
+            return False
+        event_name = str(payload.get("hook_event_name") or "").lower()
+        if event_name and event_name != "stop":
+            return False
+        status = str(payload.get("status") or "").lower()
+        if status in ("aborted", "error", "cancelled", "canceled"):
+            return False
+        return True
+
     return True
 
 
@@ -139,9 +156,11 @@ def should_consider_playing(payload: dict[str, Any], cfg: dict[str, Any]) -> boo
 
 
 def format_hook_stdout(source: str) -> str:
-    """Antigravity Stop hooks require {"decision": "allow"}; Claude/Codex/OpenCode/CLI expect empty stdout."""
+    """Antigravity requires {"decision": "allow"}; Cursor expects valid JSON {}; Claude/Codex/OpenCode/CLI expect empty stdout."""
     if source == "antigravity":
         return '{"decision": "allow"}\n'
+    if source == "cursor":
+        return "{}\n"
     return ""
 
 

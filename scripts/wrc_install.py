@@ -24,7 +24,7 @@ if str(SCRIPT_DIR) not in sys.path:
 import wrc_core as core  # noqa: E402
 
 PLUGIN_NAME = core.PLUGIN_NAME
-ALL_TARGETS = ("t3", "agy", "claude", "codex", "opencode")
+ALL_TARGETS = ("t3", "agy", "claude", "codex", "opencode", "cursor")
 TARGET_ALIASES: dict[str, tuple[str, ...]] = {
     "t3": ("t3",),
     "t3-antigravity": ("t3",),
@@ -35,6 +35,8 @@ TARGET_ALIASES: dict[str, tuple[str, ...]] = {
     "claudeagent": ("claude",),
     "codex": ("codex",),
     "opencode": ("opencode",),
+    "cursor": ("cursor",),
+    "cursor-agent": ("cursor",),
 }
 DRIVER_TO_TARGET = {
     "antigravity": "t3",
@@ -42,6 +44,7 @@ DRIVER_TO_TARGET = {
     "claude": "claude",
     "codex": "codex",
     "opencode": "opencode",
+    "cursor": "cursor",
 }
 # Matches pingdotgg/t3code packages/contracts/src/settings.ts defaults when `enabled` is omitted
 DEFAULT_ENABLED_DRIVERS = {"codex", "claudeagent", "claude"}
@@ -107,6 +110,7 @@ def inspect_t3_settings(*, include_disabled: bool = False) -> dict[str, Any]:
         "codex_homes": [],
         "codex_shadow_homes": [],
         "opencode_homes": [],
+        "cursor_homes": [],
         "error": None,
     }
     if not settings_path.is_file():
@@ -166,6 +170,14 @@ def inspect_t3_settings(*, include_disabled: bool = False) -> dict[str, Any]:
                     xdg = os.environ.get("XDG_CONFIG_HOME")
                     base = _expand(xdg) if xdg else (Path.home() / ".config")
                     result["opencode_homes"].append(base / "opencode")
+            elif driver == "cursor":
+                hp = cfg.get("homePath")
+                if isinstance(hp, str) and hp.strip():
+                    result["cursor_homes"].append(_expand(hp))
+                elif env_hp := _env_lookup(env_list, "CURSOR_CONFIG_DIR"):
+                    result["cursor_homes"].append(_expand(env_hp))
+                else:
+                    result["cursor_homes"].append(_expand("~/.cursor"))
     except Exception as exc:
         result["error"] = str(exc)
     return result
@@ -236,12 +248,20 @@ def discover_providers(t3_info: dict[str, Any]) -> dict[str, list[Path]]:
     if default_oc.is_dir() or shutil.which("opencode"):
         opencode_homes.append(default_oc)
 
+    cursor_homes: list[Path] = list(t3_info.get("cursor_homes") or [])
+    if env_cur := os.environ.get("CURSOR_CONFIG_DIR"):
+        cursor_homes.append(_expand(env_cur))
+    default_cursor = Path.home() / ".cursor"
+    if default_cursor.is_dir() or shutil.which("cursor") or shutil.which("cursor-agent"):
+        cursor_homes.append(default_cursor)
+
     return {
         "t3": _dedupe_paths(t3_profiles),
         "agy": _dedupe_paths(agy_homes),
         "claude": _dedupe_paths(claude_homes),
         "codex": _dedupe_paths(codex_homes),
         "opencode": _dedupe_paths(opencode_homes),
+        "cursor": _dedupe_paths(cursor_homes),
     }
 
 
@@ -448,7 +468,7 @@ def is_managed_hook_command(cmd: Any) -> bool:
 
 
 def build_hook_command(python_bin: str, play_script: Path, source: str) -> str:
-    argv = [python_bin, str(play_script), "--source", source, "--wrc-managed"]
+    argv = [python_bin, "-S", "-B", str(play_script), "--source", source, "--wrc-managed"]
     if platform.system() == "Windows":
         return subprocess.list2cmdline(argv)
     return " ".join(shlex.quote(a) for a in argv)
@@ -637,6 +657,154 @@ def remove_json_stop_hook(
     return "removed", str(json_path)
 
 
+def _clean_cursor_managed_entries(doc: dict[str, Any]) -> tuple[dict[str, Any], int]:
+    """Remove wrc-managed entries from Cursor's flat `hooks.stop` array, preserving user entries."""
+    removed = 0
+    hooks = doc.get("hooks")
+    if not isinstance(hooks, dict):
+        return doc, 0
+    entries = hooks.get("stop")
+    if not isinstance(entries, list):
+        return doc, 0
+
+    kept: list[Any] = []
+    for item in entries:
+        if isinstance(item, dict) and is_managed_hook_command(item.get("command")):
+            removed += 1
+        else:
+            kept.append(item)
+
+    if removed == 0:
+        return doc, 0
+
+    new_hooks = dict(hooks)
+    if kept:
+        new_hooks["stop"] = kept
+    else:
+        new_hooks.pop("stop", None)
+
+    new_doc = dict(doc)
+    if new_hooks:
+        new_doc["hooks"] = new_hooks
+    else:
+        new_doc.pop("hooks", None)
+    return new_doc, removed
+
+
+def inspect_cursor_stop_hook(json_path: Path) -> str:
+    """Return 'hooked', 'absent', or 'corrupt' for Cursor ~/.cursor/hooks.json."""
+    if not json_path.is_file():
+        return "absent"
+    raw = json_path.read_text(encoding="utf-8", errors="replace")
+    if not raw.strip():
+        return "absent"
+    try:
+        loaded = json.loads(raw)
+    except Exception:
+        return "corrupt"
+    if not isinstance(loaded, dict):
+        return "corrupt"
+    hooks = loaded.get("hooks")
+    if hooks is None:
+        return "absent"
+    if not isinstance(hooks, dict):
+        return "corrupt"
+    entries = hooks.get("stop")
+    if entries is None:
+        return "absent"
+    if not isinstance(entries, list):
+        return "corrupt"
+    for item in entries:
+        if isinstance(item, dict) and is_managed_hook_command(item.get("command")):
+            return "hooked"
+    return "absent"
+
+
+def has_managed_cursor_stop_hook(json_path: Path) -> bool:
+    return inspect_cursor_stop_hook(json_path) == "hooked"
+
+
+def upsert_cursor_stop_hook(
+    json_path: Path,
+    command: str,
+    *,
+    dry_run: bool = False,
+) -> tuple[str, str]:
+    """Idempotently install/update Cursor's flat `{"version": 1, "hooks": {"stop": [{"command": ...}]}}`."""
+    existed_before = json_path.is_file()
+    doc: dict[str, Any] = {}
+    if existed_before:
+        raw = json_path.read_text(encoding="utf-8")
+        if raw.strip():
+            try:
+                loaded = json.loads(raw)
+            except Exception as exc:
+                return "error", f"invalid JSON in {json_path} ({exc}); refusing to overwrite"
+            if not isinstance(loaded, dict):
+                return "error", f"{json_path} root must be a JSON object; refusing to overwrite"
+            doc = loaded
+
+    raw_hooks = doc.get("hooks")
+    if raw_hooks is not None and not isinstance(raw_hooks, dict):
+        return "error", f"{json_path} 'hooks' field is not a JSON object; refusing to overwrite"
+    if isinstance(raw_hooks, dict):
+        raw_stop = raw_hooks.get("stop")
+        if raw_stop is not None and not isinstance(raw_stop, list):
+            return "error", f"{json_path} 'hooks.stop' field is not a JSON array; refusing to overwrite"
+
+    had_managed = has_managed_cursor_stop_hook(json_path) if existed_before else False
+    cleaned, _ = _clean_cursor_managed_entries(doc)
+    if "version" not in cleaned:
+        cleaned = {"version": 1, **cleaned}
+    hooks = dict(cleaned.get("hooks") or {})
+    stop_list = list(hooks.get("stop") or [])
+    stop_list.append({"command": command})
+    hooks["stop"] = stop_list
+    cleaned["hooks"] = hooks
+
+    if dry_run:
+        return "dry-run", str(json_path)
+
+    if existed_before and not had_managed:
+        bak = Path(f"{json_path}.wrc.bak")
+        _create_backup_once(json_path, bak)
+
+    rendered = json.dumps(cleaned, indent=2, ensure_ascii=False, allow_nan=False) + "\n"
+    _atomic_write_text(json_path, rendered)
+    return "installed", str(json_path)
+
+
+def remove_cursor_stop_hook(json_path: Path, *, dry_run: bool = False) -> tuple[str, str]:
+    if not json_path.is_file():
+        return "absent", str(json_path)
+    raw = json_path.read_text(encoding="utf-8")
+    if not raw.strip():
+        return "absent", str(json_path)
+    try:
+        loaded = json.loads(raw)
+    except Exception as exc:
+        return "error", f"invalid JSON in {json_path} ({exc}); skipped"
+    if not isinstance(loaded, dict):
+        return "error", f"{json_path} root is not a JSON object; skipped"
+
+    cleaned, removed = _clean_cursor_managed_entries(loaded)
+    if removed == 0:
+        return "absent", str(json_path)
+    if dry_run:
+        return "dry-run", str(json_path)
+
+    non_version_keys = [k for k in cleaned if k != "version"]
+    if not non_version_keys and not json_path.is_symlink():
+        json_path.unlink(missing_ok=True)
+        return "removed", f"{json_path} (removed empty file)"
+    if not non_version_keys and json_path.is_symlink():
+        cleaned["hooks"] = {}
+
+    rendered = json.dumps(cleaned, indent=2, ensure_ascii=False, allow_nan=False) + "\n"
+    _atomic_write_text(json_path, rendered)
+    return "removed", str(json_path)
+
+
 def install_opencode_plugin(
     opencode_home: Path,
     template_path: Path,
@@ -733,6 +901,8 @@ def _detect_already_hooked_targets(discovered: dict[str, list[Path]]) -> set[str
         hooked.add("codex")
     if discovered["opencode"] and all((h / "plugins" / f"{PLUGIN_NAME}.js").is_file() for h in discovered["opencode"]):
         hooked.add("opencode")
+    if discovered.get("cursor") and all(has_managed_cursor_stop_hook(h / "hooks.json") for h in discovered["cursor"]):
+        hooked.add("cursor")
     return hooked
 
 
@@ -853,10 +1023,10 @@ def _parse_target_csv(raw: str) -> set[str]:
             continue
         mapped = TARGET_ALIASES.get(tok)
         if not mapped:
-            raise ValueError(f"Unknown provider target '{tok}'. Valid: t3, agy, antigravity, claude, codex, opencode")
+            raise ValueError(f"Unknown provider target '{tok}'. Valid: t3, agy, antigravity, claude, codex, opencode, cursor")
         out.update(mapped)
     if not out:
-        raise ValueError("Provider list cannot be empty. Valid: t3, agy, antigravity, claude, codex, opencode")
+        raise ValueError("Provider list cannot be empty. Valid: t3, agy, antigravity, claude, codex, opencode, cursor")
     return out
 
 
@@ -1275,6 +1445,26 @@ def run_install_or_sync(
         else:
             log("  ○ opencode         -> not found (run 'warcraft-sound sync' later)")
 
+    if "cursor" in selected:
+        cursor_homes = discovered.get("cursor") or []
+        if not cursor_homes and "cursor" in explicit:
+            cursor_homes = [Path(os.environ.get("CURSOR_CONFIG_DIR") or (Path.home() / ".cursor")).expanduser()]
+        if cursor_homes:
+            cmd = build_hook_command(python_bin, play_script, "cursor")
+            any_ok = False
+            for home in cursor_homes:
+                st, detail = upsert_cursor_stop_hook(home / "hooks.json", cmd, dry_run=dry_run)
+                if st == "error":
+                    print(f"  ✗ cursor           -> {detail}", file=sys.stderr)
+                    had_error = True
+                else:
+                    log(f"  ✓ cursor           -> {detail} ({st})")
+                    any_ok = True
+            if any_ok:
+                hooked_targets.add("cursor")
+        else:
+            log("  ○ cursor           -> not found (run 'warcraft-sound sync' later)")
+
     # Antigravity-only PR #39082 transparency note
     enabled_drivers: set[str] = set(t3_info.get("enabled_drivers") or set())
     if "t3" in hooked_targets and enabled_drivers == {"antigravity"}:
@@ -1360,6 +1550,15 @@ def run_uninstall(
             elif st == "error":
                 print(f"  [warn] {detail}", file=sys.stderr)
 
+    if "cursor" in selected:
+        homes = _dedupe_paths((discovered.get("cursor") or []) + [Path.home() / ".cursor"])
+        for home in homes:
+            st, detail = remove_cursor_stop_hook(home / "hooks.json", dry_run=dry_run)
+            if st in ("removed", "dry-run"):
+                print(f"  Removed cursor hook -> {detail}" if st == "removed" else f"  [dry-run] Would remove cursor hook -> {detail}")
+            elif st == "error":
+                print(f"  [warn] {detail}", file=sys.stderr)
+
     if "opencode" in selected:
         xdg_cfg = Path(os.environ.get("XDG_CONFIG_HOME") or (Path.home() / ".config")).expanduser()
         homes = _dedupe_paths(discovered["opencode"] + [xdg_cfg / "opencode"])
@@ -1430,7 +1629,12 @@ def _evaluate_doctor_checks(*, verbose: bool = True) -> tuple[int, dict[str, Any
         pool_txt = f" ({','.join(str(x) for x in pool)})" if mode == "babylon" and pool else ""
         enabled_txt = "enabled" if cfg.get("enabled", True) else "MUTED"
         af_txt = ", autoFetch=off" if cfg.get("autoFetch") is False else ""
-        log(f"  [ok] config:        {cfg_path} [{enabled_txt}, mode={mode}{pool_txt}, vol={cfg.get('volume')}{af_txt}]")
+        qoc_txt = ", quietOnCalls=off" if cfg.get("quietOnCalls") is False else ", quietOnCalls=on"
+        log(f"  [ok] config:        {cfg_path} [{enabled_txt}, mode={mode}{pool_txt}, vol={cfg.get('volume')}{qoc_txt}{af_txt}]")
+        snooze_rem = core.read_snooze_remaining()
+        if snooze_rem > 0:
+            mins = max(1, int(round(snooze_rem / 60.0)))
+            log(f"  [note] snooze:      active (~{mins}m remaining; run 'warcraft-sound snooze off' to resume)")
     except Exception as exc:
         log(f"  [!!] config:        INVALID JSON at {cfg_path} ({exc})")
         cfg = dict(core.DEFAULT_CONFIG)
@@ -1557,6 +1761,20 @@ def _evaluate_doctor_checks(*, verbose: bool = True) -> tuple[int, dict[str, Any
     else:
         log("  [--] opencode:         not detected")
 
+    if discovered.get("cursor"):
+        statuses = [inspect_cursor_stop_hook(h / "hooks.json") for h in discovered["cursor"]]
+        if "corrupt" in statuses:
+            log(f"  [!!] cursor:           CORRUPT JSON in {', '.join(str(h / 'hooks.json') for h in discovered['cursor'])}")
+            issues += 1
+        else:
+            cur_ok = all(s == "hooked" for s in statuses)
+            mark = "ok" if cur_ok else "--"
+            log(f"  [{mark}] cursor:           {', '.join(str(h / 'hooks.json') for h in discovered['cursor'])} ({'hooked' if cur_ok else 'not hooked'})")
+            if cur_ok:
+                hooked.add("cursor")
+    else:
+        log("  [--] cursor:           not detected")
+
     # 7. T3 coverage summary
     if t3_info.get("error"):
         log(f"\n  [!!] T3 settings.json: INVALID JSON ({t3_info['error']})")
@@ -1637,11 +1855,12 @@ Default behavior:
     • Claude Code (~/.claude/settings.json + custom T3 homePath)
     • Codex (~/.codex/hooks.json + custom T3 homePath — zero config.toml edits)
     • OpenCode v1 & v2 (~/.config/opencode/plugins/warcraft-research-complete.js)
+    • Cursor (~/.cursor/hooks.json — version 1 flat stop hook)
 
 Options:
-  --only <csv>          Only wire listed providers (t3,agy,antigravity,claude,codex,opencode)
+  --only <csv>          Only wire listed providers (t3,agy,antigravity,claude,codex,opencode,cursor)
   --skip <csv>          Skip listed providers (e.g. --skip agy)
-  --t3 / --agy / --claude / --codex / --opencode
+  --t3 / --agy / --claude / --codex / --opencode / --cursor
                         Explicitly select specific provider(s)
   --no-t3               Exclude T3 Antigravity profiles
   --cli-only            Install core + `warcraft-sound play` CLI only (no hooks)
@@ -1721,6 +1940,9 @@ def main(argv: list[str] | None = None, *, uninstall_mode: bool = False, prog: s
                 i += 1
             elif tok == "--opencode":
                 explicit_flags.add("opencode")
+                i += 1
+            elif tok in ("--cursor", "--cursor-agent"):
+                explicit_flags.add("cursor")
                 i += 1
             elif tok == "--no-t3":
                 skip_targets.add("t3")

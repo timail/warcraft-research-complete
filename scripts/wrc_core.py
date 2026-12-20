@@ -33,6 +33,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "babylonNoRepeat": True,
     "includeReady": False,
     "autoFetch": True,
+    "quietOnCalls": True,
     "volume": 0.75,
     "cooldownSec": 2.0,
     "notifySubagents": False,
@@ -313,7 +314,7 @@ def read_state(sdir: Path) -> dict[str, Any]:
         return {}
 
 
-def write_state(sdir: Path, data: dict[str, Any]) -> None:
+def write_state(sdir: Path, data: dict[str, Any], *, strict: bool = False) -> None:
     target = sdir / "state.json"
     fd, tmp_name = tempfile.mkstemp(prefix=".state.", suffix=".tmp", dir=str(sdir))
     try:
@@ -325,6 +326,8 @@ def write_state(sdir: Path, data: dict[str, Any]) -> None:
             os.unlink(tmp_name)
         except OSError:
             pass
+        if strict:
+            raise
 
 
 def safe_float(val: Any, default: float, lo: float, hi: float) -> float:
@@ -335,6 +338,199 @@ def safe_float(val: Any, default: float, lo: float, hi: float) -> float:
         return max(lo, min(hi, f))
     except (TypeError, ValueError):
         return default
+
+
+def parse_duration_seconds(raw: str) -> float:
+    """Parse snooze duration like '30m', '1h', '1h30m', '90s', or bare minutes '30'."""
+    import re
+
+    s = raw.strip().lower()
+    if not s:
+        raise ValueError("Empty duration. Examples: 30m, 1h, 1h30m, 90s, off")
+    if re.fullmatch(r"\d+(?:\.\d+)?", s):
+        secs = float(s) * 60.0
+    else:
+        parts = re.findall(r"(\d+(?:\.\d+)?)(h|m|s)", s)
+        if not parts or "".join(f"{n}{u}" for n, u in parts) != s:
+            raise ValueError(f"Invalid duration '{raw}'. Examples: 30m, 1h, 1h30m, 90s, off")
+        mult = {"h": 3600.0, "m": 60.0, "s": 1.0}
+        secs = sum(float(n) * mult[u] for n, u in parts)
+    if not math.isfinite(secs) or secs < 1.0 or secs > 86400:
+        raise ValueError(f"Duration '{raw}' must be between 1s and 24h.")
+    return secs
+
+
+def get_snooze_remaining(st: dict[str, Any], now: float | None = None) -> float:
+    until = safe_float(st.get("snooze_until"), 0.0, 0.0, 1e18)
+    cur = time.time() if now is None else now
+    rem = until - cur
+    return rem if rem > 0 else 0.0
+
+
+def set_snooze(duration_sec: float | None) -> float:
+    """Set snooze for duration_sec (or clear when None/<=0). Returns snooze_until epoch (0.0 if cleared)."""
+    with state_lock(timeout_sec=1.5) as sdir:
+        st = read_state(sdir)
+        if duration_sec is None or duration_sec <= 0:
+            st.pop("snooze_until", None)
+            write_state(sdir, st, strict=True)
+            return 0.0
+        until = round(time.time() + duration_sec, 3)
+        st["snooze_until"] = until
+        write_state(sdir, st, strict=True)
+        return until
+
+
+def read_snooze_remaining() -> float:
+    try:
+        st = read_state(state_dir())
+        return get_snooze_remaining(st)
+    except Exception:
+        return 0.0
+
+
+def _is_macos_mic_active() -> bool:
+    """Detect active macOS microphone input via CoreAudio (0 TCC prompts, zero output false positives)."""
+    import ctypes
+
+    class AudioObjectPropertyAddress(ctypes.Structure):
+        _fields_ = [
+            ("mSelector", ctypes.c_uint32),
+            ("mScope", ctypes.c_uint32),
+            ("mElement", ctypes.c_uint32),
+        ]
+
+    def fourcc(code: str) -> int:
+        b = code.encode("ascii")
+        return (b[0] << 24) | (b[1] << 16) | (b[2] << 8) | b[3]
+
+    ca = ctypes.CDLL("/System/Library/Frameworks/CoreAudio.framework/CoreAudio")
+    ca.AudioObjectGetPropertyDataSize.argtypes = [
+        ctypes.c_uint32,
+        ctypes.POINTER(AudioObjectPropertyAddress),
+        ctypes.c_uint32,
+        ctypes.c_void_p,
+        ctypes.POINTER(ctypes.c_uint32),
+    ]
+    ca.AudioObjectGetPropertyDataSize.restype = ctypes.c_int32
+    ca.AudioObjectGetPropertyData.argtypes = [
+        ctypes.c_uint32,
+        ctypes.POINTER(AudioObjectPropertyAddress),
+        ctypes.c_uint32,
+        ctypes.c_void_p,
+        ctypes.POINTER(ctypes.c_uint32),
+        ctypes.c_void_p,
+    ]
+    ca.AudioObjectGetPropertyData.restype = ctypes.c_int32
+
+    k_system = 1
+    k_scope_global = fourcc("glob")
+    k_scope_input = fourcc("inpt")
+    k_scope_output = fourcc("outp")
+    max_hal_bytes = 1024 * 1024
+
+    def get_u32_array(obj_id: int, selector: int, scope: int) -> list[int] | None:
+        addr = AudioObjectPropertyAddress(selector, scope, 0)
+        size = ctypes.c_uint32(0)
+        if ca.AudioObjectGetPropertyDataSize(obj_id, ctypes.byref(addr), 0, None, ctypes.byref(size)) != 0:
+            return None
+        if size.value == 0:
+            return []
+        if size.value > max_hal_bytes:
+            return None
+        n = size.value // ctypes.sizeof(ctypes.c_uint32)
+        if n == 0:
+            return []
+        arr = (ctypes.c_uint32 * n)()
+        actual = ctypes.c_uint32(ctypes.sizeof(arr))
+        if ca.AudioObjectGetPropertyData(obj_id, ctypes.byref(addr), 0, None, ctypes.byref(actual), arr) != 0:
+            return None
+        count = min(n, actual.value // ctypes.sizeof(ctypes.c_uint32))
+        return [int(arr[i]) for i in range(count) if arr[i] != 0]
+
+    def get_u32(obj_id: int, selector: int, scope: int) -> int | None:
+        addr = AudioObjectPropertyAddress(selector, scope, 0)
+        val = ctypes.c_uint32(0)
+        sz = ctypes.c_uint32(ctypes.sizeof(val))
+        if ca.AudioObjectGetPropertyData(obj_id, ctypes.byref(addr), 0, None, ctypes.byref(sz), ctypes.byref(val)) != 0:
+            return None
+        if sz.value < ctypes.sizeof(val):
+            return None
+        return int(val.value)
+
+    # Primary (macOS 14.2+): per-process input I/O (`prs#` + `piri`) avoids duplex output false positives (e.g. music on AirPods)
+    procs = get_u32_array(k_system, fourcc("prs#"), k_scope_global)
+    if procs is not None:
+        k_is_running_input = fourcc("piri")
+        for proc_id in procs:
+            if get_u32(proc_id, k_is_running_input, k_scope_global):
+                return True
+        return False
+
+    # Fallback (macOS < 14.2): check dedicated input-only devices (in_streams > 0 and out_streams == 0)
+    devs = get_u32_array(k_system, fourcc("dev#"), k_scope_global)
+    if not devs:
+        return False
+    k_streams = fourcc("stm#")
+    k_running = fourcc("gone")
+    for dev in devs:
+        in_streams = get_u32_array(dev, k_streams, k_scope_input)
+        if not in_streams:
+            continue
+        out_streams = get_u32_array(dev, k_streams, k_scope_output)
+        if out_streams:
+            continue
+        if get_u32(dev, k_running, k_scope_global):
+            return True
+    return False
+
+
+def _is_linux_mic_active() -> bool:
+    """Detect active microphone capture on Linux via /proc/asound or pactl (PipeWire/PulseAudio)."""
+    asound = Path("/proc/asound")
+    if asound.is_dir():
+        try:
+            for status_file in asound.glob("card*/pcm*c/sub*/status"):
+                try:
+                    txt = status_file.read_text(encoding="utf-8", errors="ignore")
+                    if "state: RUNNING" in txt:
+                        return True
+                except OSError:
+                    continue
+        except OSError:
+            pass
+
+    if pactl := shutil.which("pactl"):
+        try:
+            res = subprocess.run(
+                [pactl, "list", "short", "sources"],
+                stdin=subprocess.DEVNULL,
+                capture_output=True,
+                text=True,
+                timeout=0.4,
+                env=sanitized_linux_env(),
+            )
+            if res.returncode == 0:
+                for line in res.stdout.splitlines():
+                    cols = line.split("\t") if "\t" in line else line.split()
+                    if len(cols) >= 5 and cols[-1].strip().upper() == "RUNNING" and not cols[1].strip().endswith(".monitor"):
+                        return True
+        except Exception:
+            pass
+    return False
+
+
+def is_call_or_mic_active() -> bool:
+    """Return True if an active microphone input stream is detected (fail-open False on error)."""
+    try:
+        system = platform.system()
+        if system == "Darwin":
+            return _is_macos_mic_active()
+        if system == "Linux":
+            return _is_linux_mic_active()
+    except Exception as exc:
+        debug_log(f"Mic detection failed (failing open): {exc}")
+    return False
 
 
 def load_config(catalog: dict[str, Any]) -> dict[str, Any]:
@@ -780,9 +976,14 @@ def execute_play(
         debug_log(f"[{source}] Skipped (disabled)")
         return False, None, "", "", "", ""
 
-    with state_lock() as sdir:
+    with state_lock(timeout_sec=1.5) as sdir:
         st = read_state(sdir)
         now = time.time()
+        if respect_enabled:
+            snooze_rem = get_snooze_remaining(st, now)
+            if snooze_rem > 0:
+                debug_log(f"[{source}] Skipped (snoozed, {snooze_rem:.0f}s remaining)")
+                return False, None, "", "", "", ""
         cooldown = safe_float(cfg.get("cooldownSec"), 2.0, 0.0, 3600.0)
         if respect_cooldown and cooldown > 0:
             last_played = safe_float(st.get("last_played"), 0.0, 0.0, 1e18)
@@ -806,6 +1007,10 @@ def execute_play(
             else:
                 debug_log(f"[{source}] Missing clip for '{resolved_lang}' (autoFetch disabled)")
             return False, None, resolved_lang, "", "", ""
+
+        if respect_enabled and cfg.get("quietOnCalls", True) and is_call_or_mic_active():
+            debug_log(f"[{source}] Skipped (active microphone/call detected by quietOnCalls)")
+            return False, None, "", "", "", ""
 
         vol = safe_float(cfg.get("volume"), 0.75, 0.0, 1.0)
         if not play_detached(sound_path, vol):

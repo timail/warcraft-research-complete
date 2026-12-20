@@ -1,5 +1,18 @@
 # Changelog
 
+## v2.2.0 — Daily-Driver Polish (`quietOnCalls`, `snooze`), Native Cursor Hook, `zsh`/`fish` Shell Hook & Offline Resilience (2026-12-20)
+
+- **Daily-driver retention (never interrupt a meeting again):**
+  - **`quietOnCalls: true` (default on):** Automatically skips hook playback whenever an active microphone input stream is detected — uses macOS `CoreAudio.framework` via `ctypes` (`kAudioProcessPropertyIsRunningInput`, **0 TCC permission prompts**, zero false positives from playing music/YouTube on duplex headsets/AirPods) and Linux `/proc/asound` + `pactl list short sources` (ignoring `.monitor` streams). Toggle anytime via `warcraft-sound quiet-on-calls on|off`; `warcraft-sound test` still plays on demand.
+  - **`warcraft-sound snooze [30m|1h|off|status]`:** Temporarily pause alerts (`state.json` `snooze_until`) with automatic resume when the timer expires, surfaced in `warcraft-sound doctor`.
+- **Native Cursor support & opt-in shell hooks (`zsh` / `fish`):**
+  - **Cursor (`~/.cursor/hooks.json`):** Zero-clobber native `stop` hook (`version: 1` flat array schema) honoring `status` (`completed` plays; `aborted`/`error` skipped), returning valid JSON `{}`, preserving sibling hooks & Stow symlinks, and integrating with T3 Code's `cursor` driver coverage check.
+  - **`warcraft-sound shell-hook <zsh|fish> [--min-seconds 30]`:** Prints a clean opt-in snippet (zero automatic `.zshrc`/`config.fish` edits) to celebrate long `cargo`/`docker`/`pytest` commands while denylisting interactive TUIs & coding agents (`vim`, `ssh`, `claude`, `codex`, `opencode`, `cursor`, etc.).
+- **Offline & mirror resilience + faster hook startup:**
+  - **`warcraft-sound import <dir>`:** Offline SHA-256-verified audio importer matching local `.wav`/`.mp3` files straight into `~/.local/share/warcraft-research-complete/sounds/` with zero network access.
+  - **`fallbackUrls` support in `scripts/fetch.py`:** Automatic mirror failover with strict `urlsplit` + SHA-256 verification.
+  - **Faster hook startup (`python3 -S -B`):** Skips `site` initialization and `.pyc` writes on the hot hook path across all generated hooks & the OpenCode plugin.
+
 ## v2.1.0 — 1-Command Install (Homebrew & uvx), Viral Soundboard & AppSec Hardening (2026-12-20)
 
 - **1-command distribution (`Homebrew` & `uvx`):**

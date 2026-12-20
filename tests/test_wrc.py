@@ -99,9 +99,9 @@ class TestCatalogIntegrity(unittest.TestCase):
         pyproject = (REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")
         pkg_init = (REPO_ROOT / "src" / "warcraft_sound" / "__init__.py").read_text(encoding="utf-8")
         self.assertEqual(plugin["name"], "warcraft-research-complete")
-        self.assertEqual(plugin["version"], "2.1.0")
-        self.assertIn('version = "2.1.0"', pyproject)
-        self.assertIn('__version__ = "2.1.0"', pkg_init)
+        self.assertEqual(plugin["version"], "2.2.0")
+        self.assertIn('version = "2.2.0"', pyproject)
+        self.assertIn('__version__ = "2.2.0"', pkg_init)
         self.assertIn("Stop", hooks["warcraft-research-complete"])
 
     def test_soundboard_security_csp_sri_and_viral_features(self) -> None:
@@ -246,9 +246,18 @@ class TestBabylonAndHookLogic(unittest.TestCase):
         self.assertTrue(ADAPTERS.should_play_for_source("opencode", {}, {**cfg, "notifySubagents": True}, is_subagent=True))
         self.assertFalse(ADAPTERS.should_play_for_source("opencode", {"title": "T3 Code generateThreadTitle"}, cfg))
 
-        # Unknown --source (e.g. cursor, pi) MUST map to 'cli' and emit empty stdout (never antigravity allow JSON!)
-        self.assertEqual(ADAPTERS.infer_source({}, "cursor"), "cli")
+        # Cursor first-class Stop payload, aborted/error filtering & valid JSON {} stdout
+        cursor_stop = {"hook_event_name": "stop", "generation_id": "g1", "status": "completed"}
+        self.assertEqual(ADAPTERS.infer_source(cursor_stop), "cursor")
+        self.assertEqual(ADAPTERS.infer_source({}, "cursor"), "cursor")
+        self.assertTrue(ADAPTERS.should_play_for_source("cursor", cursor_stop, cfg))
+        self.assertFalse(ADAPTERS.should_play_for_source("cursor", {**cursor_stop, "status": "aborted"}, cfg))
+        self.assertFalse(ADAPTERS.should_play_for_source("cursor", {**cursor_stop, "status": "error"}, cfg))
+        self.assertEqual(ADAPTERS.format_hook_stdout("cursor"), "{}\n")
+
+        # Unknown --source (e.g. pi, shell) MUST map to 'cli' and emit empty stdout (never antigravity allow JSON!)
         self.assertEqual(ADAPTERS.infer_source({}, "pi"), "cli")
+        self.assertEqual(ADAPTERS.infer_source({}, "shell"), "cli")
         self.assertEqual(ADAPTERS.format_hook_stdout("cli"), "")
 
         # Claude/Codex must also skip T3 internal antigravity text-gen cwd
@@ -256,8 +265,9 @@ class TestBabylonAndHookLogic(unittest.TestCase):
             ADAPTERS.should_play_for_source("claude", {**claude_stop, "cwd": "/tmp/t3-antigravity-text-xyz"}, cfg)
         )
 
-        # Host-exact stdout contracts: Antigravity prints {"decision":"allow"}, all others print empty stdout
+        # Host-exact stdout contracts: Antigravity prints {"decision":"allow"}, Cursor prints {}, all others print empty stdout
         self.assertEqual(ADAPTERS.format_hook_stdout("antigravity"), '{"decision": "allow"}\n')
+        self.assertEqual(ADAPTERS.format_hook_stdout("cursor"), "{}\n")
         for src in ("claude", "codex", "opencode", "cli"):
             self.assertEqual(ADAPTERS.format_hook_stdout(src), "")
 
@@ -281,10 +291,10 @@ class TestBabylonAndHookLogic(unittest.TestCase):
         self.assertEqual(res_agy.returncode, 0)
         self.assertEqual(json.loads(res_agy.stdout), {"decision": "allow"})
 
-        # Claude, Codex & unknown CLI sources (--source cursor/pi) must exit 0 with empty stdout
-        for src in ("claude", "codex", "cursor", "pi"):
+        # Claude, Codex & unknown CLI sources (--source pi/shell) must exit 0 with empty stdout (also verify -S -B)
+        for src in ("claude", "codex", "pi", "shell"):
             res = subprocess.run(
-                [sys.executable, str(SCRIPTS_DIR / "play-sound.py"), "--source", src, "--wrc-managed"],
+                [sys.executable, "-S", "-B", str(SCRIPTS_DIR / "play-sound.py"), "--source", src, "--wrc-managed"],
                 input=json.dumps({"hook_event_name": "Stop", "stop_hook_active": False}),
                 text=True,
                 capture_output=True,
@@ -292,6 +302,17 @@ class TestBabylonAndHookLogic(unittest.TestCase):
             )
             self.assertEqual(res.returncode, 0)
             self.assertEqual(res.stdout, "", f"{src} hook must emit empty stdout, got: {res.stdout!r}")
+
+        # Cursor must exit 0 with valid JSON {} stdout
+        res_cur = subprocess.run(
+            [sys.executable, "-S", "-B", str(SCRIPTS_DIR / "play-sound.py"), "--source", "cursor", "--wrc-managed"],
+            input=json.dumps({"hook_event_name": "stop", "status": "completed"}),
+            text=True,
+            capture_output=True,
+            env=env,
+        )
+        self.assertEqual(res_cur.returncode, 0)
+        self.assertEqual(json.loads(res_cur.stdout), {})
 
         # Non-dict JSON stdin ([], null) must not crash or trigger playback
         res_arr = subprocess.run(
@@ -567,7 +588,7 @@ class TestMultiProviderInstallerAndCLI(unittest.TestCase):
                 capture_output=True,
             )
             self.assertEqual(ver_res.returncode, 0)
-            self.assertIn("2.1.0", ver_res.stdout)
+            self.assertIn("2.2.0", ver_res.stdout)
 
             af_res = subprocess.run(
                 [sys.executable, str(SCRIPTS_DIR / "wrc_cli.py"), "auto-fetch", "on"],
@@ -764,11 +785,196 @@ class TestResilientFetcher(unittest.TestCase):
             capture_output=True,
         )
         self.assertEqual(res.returncode, 0, res.stderr)
-        self.assertIn("warcraft-sound 2.1.0", res.stdout)
+        self.assertIn("warcraft-sound 2.2.0", res.stdout)
 
         # Also verify every force-include source in pyproject.toml exists cleanly
         for rel in ("plugin.json", "hooks.json", "README.md", "LICENSE", "assets/logo.svg", "scripts", "skills", "adapters"):
             self.assertTrue((REPO_ROOT / rel).exists(), f"Missing packaged path: {rel}")
+
+    def test_v22_cursor_hooks_quiet_on_calls_snooze_shell_hook_import_and_fallbacks(self) -> None:
+        import wrc_core as core
+
+        # 1. Cursor flat hooks.json round-trip (version: 1, sibling hook preserved, Stow symlink safe, clean delete)
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            cur_hooks = root / "cursor_hooks.json"
+            cur_hooks.write_text(
+                json.dumps(
+                    {
+                        "version": 1,
+                        "hooks": {
+                            "beforeShellExecution": [{"command": "echo check"}],
+                            "stop": [{"command": "echo user-stop"}],
+                        },
+                    }
+                ),
+                encoding="utf-8",
+            )
+            cmd = "/opt/homebrew/bin/python3 -S -B /tmp/app/scripts/play-sound.py --source cursor --wrc-managed"
+            st1, _ = INSTALLER.upsert_cursor_stop_hook(cur_hooks, cmd)
+            st2, _ = INSTALLER.upsert_cursor_stop_hook(cur_hooks, cmd)
+            self.assertEqual(st1, "installed")
+            self.assertEqual(st2, "installed")
+            doc = json.loads(cur_hooks.read_text(encoding="utf-8"))
+            self.assertEqual(doc["version"], 1)
+            self.assertEqual(len(doc["hooks"]["beforeShellExecution"]), 1)
+            stop_cmds = [x["command"] for x in doc["hooks"]["stop"]]
+            self.assertEqual(stop_cmds, ["echo user-stop", cmd])
+            self.assertTrue(INSTALLER.has_managed_cursor_stop_hook(cur_hooks))
+
+            rm_st, _ = INSTALLER.remove_cursor_stop_hook(cur_hooks)
+            self.assertEqual(rm_st, "removed")
+            after = json.loads(cur_hooks.read_text(encoding="utf-8"))
+            self.assertEqual([x["command"] for x in after["hooks"]["stop"]], ["echo user-stop"])
+
+            # Sole managed Cursor hook -> removes empty hooks.json cleanly (even with version: 1)
+            sole = root / "sole_cursor.json"
+            INSTALLER.upsert_cursor_stop_hook(sole, cmd)
+            self.assertEqual(json.loads(sole.read_text(encoding="utf-8"))["version"], 1)
+            rm_sole, _ = INSTALLER.remove_cursor_stop_hook(sole)
+            self.assertEqual(rm_sole, "removed")
+            self.assertFalse(sole.exists())
+
+        # 2. Snooze duration parser + execute_play suppression + quietOnCalls suppression
+        self.assertEqual(core.parse_duration_seconds("30m"), 1800.0)
+        self.assertEqual(core.parse_duration_seconds("1h30m"), 5400.0)
+        self.assertEqual(core.parse_duration_seconds("90s"), 90.0)
+        self.assertEqual(core.parse_duration_seconds("15"), 900.0)
+        for bad_d in ("", "0", "0.5s", "-5m", "99h", "abc"):
+            with self.assertRaises(ValueError):
+                core.parse_duration_seconds(bad_d)
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            sounds = root / "data" / "warcraft-research-complete" / "sounds" / "en"
+            sounds.mkdir(parents=True)
+            (sounds / "human.wav").write_bytes(b"RIFF0000WAVEfmt ")
+            env_vars = {
+                "HOME": str(root / "home"),
+                "XDG_DATA_HOME": str(root / "data"),
+                "WARCRAFT_NOTIFY_STATE_DIR": str(root / "state"),
+            }
+            (root / "home").mkdir()
+            with mock.patch.dict(os.environ, env_vars):
+                cat = core.load_catalog()
+                cfg = dict(core.DEFAULT_CONFIG, language="en", faction="human", cooldownSec=0.0, quietOnCalls=True)
+                with mock.patch.object(core, "play_detached", return_value=True) as mock_play:
+                    # Active mic blocks playback when quietOnCalls=True
+                    with mock.patch.object(core, "is_call_or_mic_active", return_value=True):
+                        ok, *_ = core.execute_play(cfg, cat, respect_cooldown=False)
+                        self.assertFalse(ok)
+                        mock_play.assert_not_called()
+                        # Disabling quietOnCalls allows playback
+                        ok2, *_ = core.execute_play({**cfg, "quietOnCalls": False}, cat, respect_cooldown=False)
+                        self.assertTrue(ok2)
+                        self.assertEqual(mock_play.call_count, 1)
+
+                    # Snooze blocks playback until cleared
+                    with mock.patch.object(core, "is_call_or_mic_active", return_value=False):
+                        core.set_snooze(600)
+                        self.assertGreater(core.read_snooze_remaining(), 500)
+                        ok3, *_ = core.execute_play(cfg, cat, respect_cooldown=False)
+                        self.assertFalse(ok3)
+                        core.set_snooze(None)
+                        self.assertEqual(core.read_snooze_remaining(), 0.0)
+                        ok4, *_ = core.execute_play(cfg, cat, respect_cooldown=False)
+                        self.assertTrue(ok4)
+
+        # 3. shell-hook zsh & fish generation (+ zsh syntax validation if zsh present)
+        for sh in ("zsh", "fish"):
+            res = subprocess.run(
+                [sys.executable, str(SCRIPTS_DIR / "wrc_cli.py"), "shell-hook", sh, "--min-seconds", "45"],
+                text=True,
+                capture_output=True,
+            )
+            self.assertEqual(res.returncode, 0, res.stderr)
+            self.assertIn("warcraft-sound play --source shell", res.stdout)
+            if sh == "zsh" and shutil.which("zsh"):
+                syn = subprocess.run(["zsh", "-n"], input=res.stdout, text=True, capture_output=True)
+                self.assertEqual(syn.returncode, 0, f"Generated zsh hook syntax invalid: {syn.stderr}")
+                # Verify quoted env assignments and sudo flags extract the real command word (e.g. 'vim')
+                probe = (
+                    res.stdout
+                    + '\n_wrc_preexec \'FOO="a b" vim file.txt\'; print -r -- "$_wrc_cmd_word"'
+                    + '\n_wrc_preexec \'sudo -E /usr/bin/vim file.txt\'; print -r -- "$_wrc_cmd_word"'
+                    + '\n_wrc_preexec \'python3 train.py\'; print -r -- "$_wrc_cmd_word"\n'
+                )
+                pr = subprocess.run(["zsh", "-f"], input=probe, text=True, capture_output=True)
+                self.assertEqual(pr.returncode, 0, pr.stderr)
+                self.assertEqual(pr.stdout.strip().splitlines(), ["vim", "vim", "python3"])
+            if sh == "fish":
+                self.assertIn("disown $_wrc_pid", res.stdout)
+                self.assertNotIn("\n    disown 2>/dev/null", res.stdout)
+
+        # 4. Offline SHA-256 import <dir>
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            import_src = root / "pack"
+            import_src.mkdir()
+            cat = core.load_catalog()
+            target_sha = cat["languages"]["en"]["voices"]["human"]["sha256"]
+            # Use fake catalog override to test import with small synthetic payload matching hash
+            payload = b"RIFF9999WAVEfmt synthetic-import"
+            synth_sha = hashlib.sha256(payload).hexdigest()
+            (import_src / "random_name.wav").write_bytes(payload)
+            (import_src / "junk.wav").write_bytes(b"not-a-match")
+            if hasattr(os, "mkfifo"):
+                os.mkfifo(import_src / "hang_trap.wav")
+            synth_cat = {
+                "languages": {
+                    "en": {"voices": {"human": {"file": "human.wav", "sha256": synth_sha}}}
+                }
+            }
+            wrc_cli_mod = load_module("wrc_cli_import_test", SCRIPTS_DIR / "wrc_cli.py")
+            with mock.patch.dict(os.environ, {"XDG_DATA_HOME": str(root / "xdg_data")}):
+                rc = wrc_cli_mod._cmd_import([str(import_src)], synth_cat)
+                self.assertEqual(rc, 0)
+                imported_file = root / "xdg_data" / "warcraft-research-complete" / "sounds" / "en" / "human.wav"
+                self.assertTrue(imported_file.is_file())
+                self.assertEqual(imported_file.read_bytes(), payload)
+                self.assertEqual(len(target_sha), 64)
+
+        # 5. fallbackUrls mirror failover in fetch.py
+        mirror_bytes = b"RIFF0000WAVEfmt mirror-audio-ok"
+        mirror_sha = hashlib.sha256(mirror_bytes).hexdigest()
+
+        class MirrorHandler(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                if self.path == "/mirror.wav":
+                    self.send_response(200)
+                    self.end_headers()
+                    self.wfile.write(mirror_bytes)
+                else:
+                    self.send_response(404)
+                    self.end_headers()
+
+            def log_message(self, *args):
+                pass
+
+        with socketserver.TCPServer(("127.0.0.1", 0), MirrorHandler) as srv:
+            port = srv.server_address[1]
+            th = threading.Thread(target=srv.serve_forever, daemon=True)
+            th.start()
+            try:
+                with tempfile.TemporaryDirectory() as td:
+                    st, _, _, _ = FETCH.fetch_clip(
+                        "en",
+                        "human",
+                        {
+                            "file": "human.wav",
+                            "label": "Knight",
+                            "quote": "Research complete.",
+                            "url": f"http://127.0.0.1:{port}/dead.wav",
+                            "fallbackUrls": [f"http://127.0.0.1:{port}/mirror.wav"],
+                            "sha256": mirror_sha,
+                        },
+                        Path(td),
+                        retries=2,
+                    )
+                    self.assertEqual(st, "dl")
+                    self.assertEqual((Path(td) / "en" / "human.wav").read_bytes(), mirror_bytes)
+            finally:
+                srv.shutdown()
 
     def test_partial_failure_and_retry_against_local_http(self) -> None:
         good_bytes = b"RIFF1234WAVEfmt fake-audio-payload"

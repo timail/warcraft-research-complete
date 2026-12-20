@@ -2,8 +2,8 @@
   "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "warcraft-research-complete",
   "displayName": "Warcraft Research Complete (Babylon Mode)",
-  "version": "2.1.0",
-  "description": "Babylon Mode by default: zero-daemon native hooks playing authentic Warcraft III completion voice lines in a different random language every turn across T3 Code, OpenCode (open models), Claude Code, Codex, Antigravity & any CLI.",
+  "version": "2.2.0",
+  "description": "Babylon Mode by default: zero-daemon native hooks playing authentic Warcraft III completion voice lines in a different random language every turn across T3 Code, OpenCode (open models), Claude Code, Codex, Cursor, Antigravity, zsh/fish & any CLI.",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [
     "Test Babylon Mode Warcraft notification sound",

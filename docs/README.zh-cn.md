@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>《魔兽争霸 III》巴别塔模式（Babylon Mode）完成提示音</strong> — 零后台进程原生钩子，支持
-  <strong>OpenCode</strong>（开源模型）、<strong>T3 Code</strong>、<strong>Claude Code</strong>、<strong>Codex</strong>、<strong>Antigravity</strong> 与任意 CLI。<br/>
+  <strong>OpenCode</strong>（开源模型）、<strong>T3 Code</strong>、<strong>Claude Code</strong>、<strong>Codex</strong>、<strong>Cursor</strong>、<strong>Antigravity</strong> 与 <strong>zsh/fish</strong>。<br/>
   每当 AI Agent 完成一轮回复，即自动用<strong>不同随机语言的原版《魔兽争霸 III》语音</strong>播报完成提示，绝不连续重复同一语言。
 </p>
 
@@ -58,7 +58,7 @@ HTTPS_PROXY=http://127.0.0.1:7890 warcraft-sound install --langs zh-cn
 warcraft-sound install --mute-t3
 ```
 
-自动检测并接入 **OpenCode、T3 Code、Claude Code、Codex 与 Antigravity**，下载 **7 种语言共 30 条 SHA-256 校验原版完成语音**。开启新会话即可生效！（在线音效板现已支持 `⚡ 4-Agent Swarm` 多代理齐鸣、`🎯 Blind Quiz` 盲听配音测验以及 `#zh-cn/peon` 直达分享链接。）
+自动检测并接入 **OpenCode、T3 Code、Claude Code、Codex、Cursor 与 Antigravity**，下载 **7 种语言共 30 条 SHA-256 校验原版完成语音**，开会/语音通话时自动静音（`quietOnCalls`，macOS 零麦克风权限弹窗）。开启新会话即可生效！（在线音效板现已支持 `⚡ 4-Agent Swarm` 多代理齐鸣、`🎯 Blind Quiz` 盲听配音测验以及 `#zh-cn/peon` 直达分享链接。）
 
 ---
 
@@ -69,17 +69,22 @@ warcraft-sound install --mute-t3
 | **OpenCode** *(DeepSeek / Qwen / GLM / Ollama)* | T3 Code & CLI | 双兼容 v1/v2 插件 (`plugins/`) |
 | **Claude Code** | T3 Code & CLI | 原生 `Stop` 钩子 (`~/.claude/settings.json`) |
 | **Codex** | T3 Code & CLI | 原生 `Stop` 钩子 (`~/.codex/hooks.json`，不碰 `config.toml`) |
+| **Cursor** | T3 Code & IDE | 原生 `stop` 钩子 (`~/.cursor/hooks.json`，v1) |
 | **Antigravity** | T3 Code & CLI | 原生 `Stop` 插件 (`hooks.json` + `/warcraft-sound`) |
-| **通用 CLI** *(Pi / Cursor / Gemini CLI / 脚本)* | 任意环境 | `warcraft-sound play` |
+| **耗时命令行** *(cargo / docker / pytest)* | `zsh` / `fish` | 可选 `warcraft-sound shell-hook zsh\|fish` |
+| **通用 CLI** *(Pi / Gemini CLI / 脚本)* | 任意环境 | `warcraft-sound play` |
 
 随时管理：
 
 ```bash
 warcraft-sound test                  # 立即试听巴别塔随机语音
-warcraft-sound play                  # 通用单次触发（Pi / Cursor / 脚本）
+warcraft-sound snooze 1h             # 暂停播报 1 小时，到期自动恢复（`snooze off` 取消）
+warcraft-sound play                  # 通用单次触发（自动避开会议麦克风与冷却期）
 warcraft-sound list                  # 查看全部语言、台词与下载状态
 warcraft-sound sync                  # 日后新增引擎时一键同步接入（无需重新 clone）
 warcraft-sound doctor                # 检查 Python、音频后端、缓存、钩子与 T3 覆盖情况
+warcraft-sound shell-hook zsh        # 输出耗时命令 (>=30s) 的 zsh/fish 钩子（不自动改 rc）
+warcraft-sound import ~/wc3-audio    # 离线按 SHA-256 导入本地魔兽语音目录
 warcraft-sound volume 0.5            # 调节音量（0.0 – 1.0）
 warcraft-sound mute                  # 临时静音（`warcraft-sound enable` 恢复）
 ```

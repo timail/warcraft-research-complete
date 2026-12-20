@@ -769,8 +769,9 @@
         <span class="provider-badge">OpenCode (Open Models)</span>
         <span class="provider-badge">Claude Code</span>
         <span class="provider-badge">Codex</span>
+        <span class="provider-badge">Cursor</span>
         <span class="provider-badge">Antigravity</span>
-        <span class="provider-badge">Any CLI</span>
+        <span class="provider-badge">zsh / fish</span>
       </div>
     </header>
 
@@ -1478,16 +1479,20 @@ warcraft-sound sync &amp;&amp; warcraft-sound doctor</pre>
         "# Auto-detect all installed providers & safely mute T3 built-in chime:",
         `warcraft-sound install${flag} --mute-t3`,
         "",
-        "# Wire a single provider only (OpenCode / Claude Code / Codex / Antigravity):",
+        "# Wire a single provider only (OpenCode / Claude Code / Codex / Cursor / Antigravity):",
         `warcraft-sound install --only opencode${flag}`,
         `warcraft-sound install --only claude${flag}`,
         `warcraft-sound install --only codex${flag}`,
+        `warcraft-sound install --only cursor${flag}`,
+        "",
+        "# Pause alerts for a meeting (auto-resumes; quietOnCalls auto-skips active mics):",
+        "warcraft-sound snooze 1h",
+        "",
+        "# Opt-in shell hook for long cargo/docker/pytest builds (prints snippet, no rc edits):",
+        'eval "$(warcraft-sound shell-hook zsh --min-seconds 30)"',
         "",
         "# Standalone Antigravity CLI/App via GitHub URL:",
         "agy plugin install https://github.com/timail/warcraft-research-complete",
-        "",
-        "# Universal CLI trigger (Pi, Cursor, Gemini CLI, zsh, scripts):",
-        "warcraft-sound play",
         "",
         "# Sync newly added providers later or run diagnostics:",
         "warcraft-sound sync && warcraft-sound doctor",

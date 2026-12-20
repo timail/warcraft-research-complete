@@ -4,8 +4,8 @@ build-backend = "hatchling.build"
 
 [project]
 name = "warcraft-sound"
-version = "2.1.0"
-description = "Babylon Mode Warcraft III 'Research complete' sound hooks for T3 Code, OpenCode, Claude Code, Codex, Antigravity & any CLI (zero daemons)."
+version = "2.2.0"
+description = "Babylon Mode Warcraft III 'Research complete' sound hooks for T3 Code, OpenCode, Claude Code, Codex, Cursor, Antigravity, zsh/fish & any CLI (zero daemons)."
 readme = "README.md"
 license = { file = "LICENSE" }
 requires-python = ">=3.9"

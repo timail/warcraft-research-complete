@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>«Исследование завершено» и «Дело сделано!» в режиме «Вавилон»</strong> — нативные хуки без демонов для
-  <strong>T3 Code</strong>, <strong>OpenCode</strong> (open-модели), <strong>Claude Code</strong>, <strong>Codex</strong>, <strong>Antigravity</strong> и любого CLI.<br/>
+  <strong>T3 Code</strong>, <strong>OpenCode</strong> (open-модели), <strong>Claude Code</strong>, <strong>Codex</strong>, <strong>Cursor</strong>, <strong>Antigravity</strong> и <strong>zsh/fish</strong>.<br/>
   Агент закончил ответ — и родная озвучка <strong>Warcraft III</strong> объявляет готовность на <strong>новом случайном языке</strong> без повторов подряд.
 </p>
 
@@ -47,7 +47,7 @@ cd warcraft-research-complete && ./scripts/install.sh
 warcraft-sound install --mute-t3
 ```
 
-Сам найдёт и подключит **T3 Code, OpenCode, Claude Code, Codex и Antigravity**, скачает **7 языков (30 реальных реплик с проверкой SHA-256)** и поставит CLI `warcraft-sound`. Открой новую сессию или тред — готово! *(На [саундборде](https://timail.github.io/warcraft-research-complete/) есть кнопка `⚡ 4-Agent Swarm`, угадайка озвучек `🎯 Blind Quiz` и прямые ссылки на реплики вроде `#ru/undead`.)*
+Сам найдёт и подключит **T3 Code, OpenCode, Claude Code, Codex, Cursor и Antigravity**, скачает **7 языков (30 реальных реплик с проверкой SHA-256)** и поставит CLI `warcraft-sound`. Автоматически молчит на созвонах (`quietOnCalls: true`, 0 запросов прав микрофона в macOS). Открой новую сессию или тред — готово! *(На [саундборде](https://timail.github.io/warcraft-research-complete/) есть кнопка `⚡ 4-Agent Swarm`, угадайка озвучек `🎯 Blind Quiz` и прямые ссылки на реплики вроде `#ru/undead`.)*
 
 ---
 
@@ -58,17 +58,22 @@ warcraft-sound install --mute-t3
 | **OpenCode** *(Ollama, DeepSeek, Qwen, GLM)* | T3 Code и CLI | Двойной v1/v2 плагин (`plugins/`) |
 | **Claude Code** | T3 Code и CLI | `Stop` (`~/.claude/settings.json`) |
 | **Codex** | T3 Code и CLI | `Stop` (`~/.codex/hooks.json`, `config.toml` не трогаем) |
+| **Cursor** | T3 Code и IDE | `stop` (`~/.cursor/hooks.json`, version 1) |
 | **Antigravity** | T3 Code и CLI | `Stop`-плагин (`hooks.json` + `/warcraft-sound`) |
-| **Любой CLI** *(Pi, Cursor, Gemini CLI, скрипты)* | Везде | `warcraft-sound play` |
+| **Долгие сборки** *(cargo, docker, pytest)* | `zsh` и `fish` | `warcraft-sound shell-hook zsh\|fish` (opt-in) |
+| **Любой CLI** *(Pi, Gemini CLI, скрипты)* | Везде | `warcraft-sound play` |
 
 Управление из любой папки:
 
 ```bash
-warcraft-sound test                  # Крутануть «Вавилон» прямо сейчас (игнорирует cooldown)
-warcraft-sound play                  # Универсальный триггер (для Pi, Cursor, скриптов)
+warcraft-sound test                  # Крутануть «Вавилон» прямо сейчас (игнорирует cooldown и созвоны)
+warcraft-sound snooze 1h             # Поставить на паузу на 1 час (проснётся сам; `snooze off` — отменить)
+warcraft-sound play                  # Универсальный триггер (учитывает созвоны, snooze и cooldown)
 warcraft-sound list                  # Все языки, реплики и статус загрузки
 warcraft-sound sync                  # Подцепить новых провайдеров позже без git clone
 warcraft-sound doctor                # Проверка Python, плеера, кэша, хуков и провайдеров T3
+warcraft-sound shell-hook zsh        # Сниппет для долгих команд >= 30с (без автоправок .zshrc)
+warcraft-sound import ~/wc3-audio    # Оффлайн-импорт локальных клипов по SHA-256
 warcraft-sound volume 0.5            # Громкость (0.0 – 1.0)
 warcraft-sound mute                  # Выключить звук (`warcraft-sound enable` — вернуть)
 ```

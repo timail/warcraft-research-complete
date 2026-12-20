@@ -62,7 +62,7 @@ def _stdin_is_tty() -> bool:
 
 def print_usage() -> None:
     print("Usage: play-sound.py [--play | --source <provider> | --list | --test [lang] [faction]]")
-    print("Providers: antigravity | claude | codex | opencode | cli")
+    print("Providers: antigravity | claude | codex | opencode | cursor | cli")
     print("Tip: Run `warcraft-sound test` to hear Babylon Mode right now.")
 
 

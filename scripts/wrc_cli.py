@@ -21,17 +21,21 @@ USAGE = """Usage: warcraft-sound <command> [args]
 Babylon Mode (default — different authentic Warcraft III language every turn):
   babylon [lang1,lang2,...]    Enable Babylon Mode (all 7 completion langs, or a subset). Alias: вавилон
   langs <codes|all>            Lowkey option: pick specific languages (1 code = single lang; 2+ = Babylon subset)
-  test [lang] [faction]        Play a sound now (ignores cooldown; try: test babylon)
-  play [--source <name>]       Universal trigger (respects enabled & cooldown; for Pi, Cursor, scripts)
+  test [lang] [faction]        Play a sound now (ignores cooldown & quietOnCalls; try: test babylon)
+  play [--source <name>]       Universal trigger (respects enabled, snooze, quietOnCalls & cooldown)
   list                         List all languages, voices, quotes, and download status
 
 Multi-provider setup & management:
-  install [options]            Install core app, download clips & wire T3/OpenCode/Claude/Codex/Antigravity
+  install [options]            Install core app, download clips & wire T3/OpenCode/Claude/Codex/Cursor/Antigravity
   sync [--dry-run] [--quiet]   Auto-wire newly installed providers & T3 profiles (no git re-clone needed)
   doctor [--fix]               Diagnose Python, audio, clips, hooks, Codex config.toml & T3 coverage
+  shell-hook <zsh|fish>        Print opt-in shell hook for long commands (--min-seconds 30; no rc edits)
+  import <dir>                 Import local SHA-256-matched Warcraft III audio clips offline (zero network)
   uninstall [--restore-t3]     Surgically remove managed hooks, plugin files, core app & shim
 
-Lowkey tuning:
+Daily-driver & lowkey tuning:
+  snooze [30m|1h|off|status]   Temporarily pause alerts (default: 30m) and auto-resume when timer ends
+  quiet-on-calls <on|off>      Auto-skip alerts while microphone is active (default: on; 0 macOS TCC prompts)
   lang <code>                  Lock to a single language (en|ru|zh-cn|de|fr|cs|pt-br|ko|es|pl) or 'babylon'
   faction <name>               Set voice (human|orc|undead|nightelf|naga|peon|peasant|acolyte|random)
   volume <0.0-1.0>             Set playback volume (default: 0.75)
@@ -269,6 +273,303 @@ def _cmd_uninstall(rest: list[str]) -> int:
     return installer.main(rest, uninstall_mode=True)
 
 
+_SHELL_DENYLIST = (
+    "vim|nvim|vi|nano|emacs|hx|helix|less|more|man|ssh|mosh|tmux|screen|"
+    "top|htop|btop|claude|codex|opencode|agy|cursor|cursor-agent|pi|gemini|"
+    "ipython|irb|pry|psql|mysql|sqlite3|fzf|watch|tail|fg|bg"
+)
+
+
+def _cmd_shell_hook(rest: list[str]) -> int:
+    shell = ""
+    min_sec = 30
+    i = 0
+    while i < len(rest):
+        tok = rest[i]
+        if tok in ("-h", "--help"):
+            print("Usage: warcraft-sound shell-hook <zsh|fish> [--min-seconds <N>]")
+            print('  zsh:  eval "$(warcraft-sound shell-hook zsh --min-seconds 30)"')
+            print("  fish: warcraft-sound shell-hook fish --min-seconds 30 | source")
+            return 0
+        if tok in ("--min-seconds", "--min"):
+            if i + 1 >= len(rest):
+                print(f"Error: Missing value for {tok}", file=sys.stderr)
+                return 1
+            try:
+                min_sec = int(rest[i + 1])
+                if min_sec < 1 or min_sec > 86400:
+                    raise ValueError
+            except ValueError:
+                print(f"Error: Invalid --min-seconds '{rest[i + 1]}' (expected 1..86400).", file=sys.stderr)
+                return 1
+            i += 2
+        elif tok.startswith("--min-seconds=") or tok.startswith("--min="):
+            val = tok.split("=", 1)[1]
+            try:
+                min_sec = int(val)
+                if min_sec < 1 or min_sec > 86400:
+                    raise ValueError
+            except ValueError:
+                print(f"Error: Invalid --min-seconds '{val}' (expected 1..86400).", file=sys.stderr)
+                return 1
+            i += 1
+        elif not shell and tok.lower() in ("zsh", "fish"):
+            shell = tok.lower()
+            i += 1
+        else:
+            print(f"Error: Expected shell 'zsh' or 'fish' (got '{tok}').", file=sys.stderr)
+            return 1
+
+    if not shell:
+        print("Error: Specify shell: 'warcraft-sound shell-hook zsh' or 'warcraft-sound shell-hook fish'.", file=sys.stderr)
+        return 1
+
+    if shell == "zsh":
+        print(
+            f"""# warcraft-research-complete opt-in zsh hook (long commands >= {min_sec}s)
+# Add to ~/.zshrc:  eval "$(warcraft-sound shell-hook zsh --min-seconds {min_sec})"
+autoload -Uz add-zsh-hook
+_wrc_min_seconds={min_sec}
+_wrc_cmd_start=-1
+_wrc_cmd_word=""
+_wrc_preexec() {{
+  emulate -L zsh
+  _wrc_cmd_start=$SECONDS
+  local words=(${{(z)1}})
+  _wrc_cmd_word=""
+  local w raw in_wrapper=0
+  for raw in "${{words[@]}}"; do
+    w="${{(Q)raw}}"
+    if (( in_wrapper )) && [[ "$w" == -* ]]; then
+      continue
+    fi
+    case "$w" in
+      *=*) continue ;;
+      sudo|env|time|command|builtin|exec|noglob|nocorrect) in_wrapper=1; continue ;;
+      *) _wrc_cmd_word="${{w##*/}}"; break ;;
+    esac
+  done
+}}
+_wrc_precmd() {{
+  emulate -L zsh
+  (( _wrc_cmd_start >= 0 )) || return 0
+  local elapsed=$(( SECONDS - _wrc_cmd_start ))
+  local cmd="$_wrc_cmd_word"
+  _wrc_cmd_start=-1
+  _wrc_cmd_word=""
+  (( elapsed >= _wrc_min_seconds )) || return 0
+  case "$cmd" in
+    ""|{_SHELL_DENYLIST}) return 0 ;;
+  esac
+  command -v warcraft-sound >/dev/null 2>&1 && (warcraft-sound play --source shell >/dev/null 2>&1 &!)
+}}
+add-zsh-hook -d preexec _wrc_preexec 2>/dev/null || true
+add-zsh-hook -d precmd _wrc_precmd 2>/dev/null || true
+add-zsh-hook preexec _wrc_preexec
+add-zsh-hook precmd _wrc_precmd"""
+        )
+        return 0
+
+    min_ms = min_sec * 1000
+    fish_deny = " ".join(_SHELL_DENYLIST.split("|"))
+    print(
+        f"""# warcraft-research-complete opt-in fish hook (long commands >= {min_sec}s)
+# Add to ~/.config/fish/config.fish:  warcraft-sound shell-hook fish --min-seconds {min_sec} | source
+function _wrc_postexec --on-event fish_postexec
+  test -n "$CMD_DURATION"; and test "$CMD_DURATION" -ge {min_ms}; or return
+  set -l cmd ""
+  set -l in_wrapper 0
+  for w in (string match -ra '\\S+' -- $argv[1])
+    set w (string trim -c "'\\"" -- $w)
+    if test $in_wrapper -eq 1; and string match -q -- '-*' $w
+      continue
+    end
+    if string match -qr '^[A-Za-z_][A-Za-z0-9_]*=' -- $w
+      continue
+    end
+    if contains -- $w sudo env time command builtin exec
+      set in_wrapper 1
+      continue
+    end
+    set cmd (string replace -r '.*/' '' -- $w)
+    break
+  end
+  test -z "$cmd"; and return
+  if contains -- $cmd {fish_deny}
+    return
+  end
+  if type -q warcraft-sound
+    warcraft-sound play --source shell >/dev/null 2>&1 &
+    set -l _wrc_pid $last_pid
+    and disown $_wrc_pid 2>/dev/null
+  end
+end"""
+    )
+    return 0
+
+
+def _cmd_snooze(rest: list[str]) -> int:
+    import time as _time
+
+    if len(rest) > 1:
+        print("Usage: warcraft-sound snooze [30m|1h|1h30m|90s|off|status]", file=sys.stderr)
+        return 1
+    arg = rest[0].strip().lower() if rest else "30m"
+    if arg in ("-h", "--help"):
+        print("Usage: warcraft-sound snooze [30m|1h|1h30m|90s|off|status]")
+        return 0
+    if arg in ("status", "show"):
+        rem = core.read_snooze_remaining()
+        if rem > 0:
+            mins = max(1, int(round(rem / 60.0)))
+            until_str = _time.strftime("%H:%M", _time.localtime(_time.time() + rem))
+            print(f"Snoozed until {until_str} (~{mins}m remaining). Run 'warcraft-sound snooze off' to resume.")
+        else:
+            print("Not snoozed (alerts active).")
+        return 0
+    if arg in ("off", "0", "resume", "cancel", "clear"):
+        try:
+            core.set_snooze(None)
+        except Exception as exc:
+            print(f"Error clearing snooze: {exc}", file=sys.stderr)
+            return 1
+        print("Snooze cleared — Warcraft alerts resumed.")
+        return 0
+    try:
+        secs = core.parse_duration_seconds(arg)
+    except ValueError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+    try:
+        until = core.set_snooze(secs)
+    except Exception as exc:
+        print(f"Error saving snooze state: {exc}", file=sys.stderr)
+        return 1
+    until_str = _time.strftime("%H:%M", _time.localtime(until))
+    print(f"Snoozed Warcraft alerts until {until_str} ({arg}). Run 'warcraft-sound snooze off' to resume early.")
+    return 0
+
+
+def _sha256_regular_file(path: Path, max_bytes: int) -> tuple[str, bytes] | None:
+    """Safely open a regular file with O_NOFOLLOW, enforce max_bytes, and return (sha256, data)."""
+    import hashlib
+    import os
+    import stat
+
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+    try:
+        fd = os.open(str(path), flags)
+    except OSError:
+        return None
+    try:
+        st = os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode) or st.st_size > max_bytes:
+            return None
+        chunks: list[bytes] = []
+        total = 0
+        h = hashlib.sha256()
+        while True:
+            chunk = os.read(fd, 65536)
+            if not chunk:
+                break
+            total += len(chunk)
+            if total > max_bytes:
+                return None
+            h.update(chunk)
+            chunks.append(chunk)
+        return h.hexdigest(), b"".join(chunks)
+    except OSError:
+        return None
+    finally:
+        try:
+            os.close(fd)
+        except OSError:
+            pass
+
+
+def _cmd_import(rest: list[str], catalog: dict) -> int:
+    import os
+    import tempfile
+
+    if len(rest) != 1 or rest[0] in ("-h", "--help"):
+        print("Usage: warcraft-sound import <directory>")
+        print("Recursively scans <directory> for .wav/.mp3 files matching catalog.json SHA-256 hashes and installs them offline.")
+        return 0 if rest and rest[0] in ("-h", "--help") else 1
+
+    try:
+        src_dir = Path(rest[0]).expanduser().resolve(strict=True)
+    except (OSError, RuntimeError) as exc:
+        print(f"Error: Cannot access directory '{rest[0]}': {exc}", file=sys.stderr)
+        return 1
+    if not src_dir.is_dir():
+        print(f"Error: Not a directory: {src_dir}", file=sys.stderr)
+        return 1
+
+    sha_index: dict[str, list[tuple[str, str, dict]]] = {}
+    for lcode, lmeta in catalog.get("languages", {}).items():
+        for vkey, vmeta in lmeta.get("voices", {}).items():
+            sha = str(vmeta.get("sha256") or "").lower()
+            if sha:
+                sha_index.setdefault(sha, []).append((lcode, vkey, vmeta))
+
+    sounds_dir = core.xdg_sounds_dir()
+    sounds_dir.mkdir(parents=True, exist_ok=True)
+    max_bytes = 5 * 1024 * 1024
+    imported = 0
+    already = 0
+    unmatched = 0
+    errors = 0
+
+    for root, _, files in os.walk(src_dir, followlinks=False):
+        for name in sorted(files):
+            p = Path(root) / name
+            if p.suffix.lower() not in (".wav", ".mp3", ".ogg", ".aiff"):
+                continue
+            read_res = _sha256_regular_file(p, max_bytes)
+            if read_res is None:
+                continue
+            digest, payload = read_res
+
+            matches = sha_index.get(digest)
+            if not matches:
+                unmatched += 1
+                continue
+            for lcode, vkey, vmeta in matches:
+                fname = str(vmeta.get("file") or "")
+                if not fname or "/" in fname or "\\" in fname or fname in (".", ".."):
+                    errors += 1
+                    continue
+                ldir = sounds_dir / lcode
+                dest = ldir / fname
+                try:
+                    ldir.mkdir(parents=True, exist_ok=True)
+                    if dest.is_file():
+                        existing = _sha256_regular_file(dest, max_bytes)
+                        if existing is not None and existing[0] == digest:
+                            already += 1
+                            continue
+                    fd, tmp_name = tempfile.mkstemp(prefix=f".{dest.name}.", suffix=".tmp", dir=str(ldir))
+                    try:
+                        with os.fdopen(fd, "wb") as out:
+                            out.write(payload)
+                        os.chmod(tmp_name, 0o644)
+                        os.replace(tmp_name, dest)
+                        imported += 1
+                        print(f"  [import] {lcode}/{vkey} <- {p.name}")
+                    except Exception:
+                        try:
+                            os.unlink(tmp_name)
+                        except OSError:
+                            pass
+                        raise
+                except OSError as exc:
+                    errors += 1
+                    print(f"  [err] {lcode}/{vkey}: {exc}", file=sys.stderr)
+
+    print(f"Done: {imported} clip(s) imported, {already} already cached, {unmatched} non-catalog audio file(s) skipped.")
+    return 1 if errors and imported == 0 and already == 0 else 0
+
+
 def _read_version() -> str:
     manifest = core.PLUGIN_ROOT / "plugin.json"
     if manifest.is_file():
@@ -303,9 +604,16 @@ def main(argv: list[str] | None = None) -> int:
         return _cmd_doctor(rest)
     if cmd == "uninstall":
         return _cmd_uninstall(rest)
+    if cmd == "snooze":
+        return _cmd_snooze(rest)
+    if cmd == "shell-hook":
+        return _cmd_shell_hook(rest)
 
     catalog = core.load_catalog()
     cfg_path = core.xdg_config_path()
+
+    if cmd == "import":
+        return _cmd_import(rest, catalog)
 
     if cmd == "show":
         if cfg_path.is_file():
@@ -460,6 +768,15 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         data = _read_config_or_exit()
         data["autoFetch"] = _parse_bool(rest[0])
+        _save_and_print(data)
+        return 0
+
+    if cmd == "quiet-on-calls":
+        if len(rest) != 1:
+            print("Expected on|off.", file=sys.stderr)
+            return 1
+        data = _read_config_or_exit()
+        data["quietOnCalls"] = _parse_bool(rest[0])
         _save_and_print(data)
         return 0
 

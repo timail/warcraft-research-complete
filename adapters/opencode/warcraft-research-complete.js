@@ -33,7 +33,7 @@ function remember(id, patch) {
 
 function spawnPlay(bin, isSubagent) {
   try {
-    const args = [PLAY_SCRIPT, "--source", "opencode", "--wrc-managed"];
+    const args = ["-S", "-B", PLAY_SCRIPT, "--source", "opencode", "--wrc-managed"];
     if (isSubagent) args.push("--subagent");
     const child = spawn(bin, args, {
       detached: true,

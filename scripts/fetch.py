@@ -22,7 +22,7 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 CATALOG_PATH = SCRIPT_DIR / "catalog.json"
 PLUGIN_NAME = "warcraft-research-complete"
 MAX_BYTES = 5 * 1024 * 1024  # 5 MiB safety cap per clip
-USER_AGENT = "warcraft-research-complete/2.1.0"
+USER_AGENT = "warcraft-research-complete/2.2.0"
 
 
 def load_catalog() -> dict[str, Any]:
@@ -131,7 +131,12 @@ def fetch_clip(
     ldir = sounds_dir / lcode
     dest = ldir / fname
     expected = str(vmeta["sha256"]).lower()
-    url = str(vmeta["url"])
+    urls: list[str] = [str(vmeta["url"]).strip()]
+    raw_fallbacks = vmeta.get("fallbackUrls")
+    if isinstance(raw_fallbacks, list):
+        for fb in raw_fallbacks:
+            if isinstance(fb, str) and fb.strip() and fb.strip() not in urls:
+                urls.append(fb.strip())
 
     try:
         ldir.mkdir(parents=True, exist_ok=True)
@@ -142,30 +147,31 @@ def fetch_clip(
 
     last_err = "unknown error"
     for attempt in range(1, retries + 1):
-        tmp_path: Path | None = None
-        try:
-            fd, tmp_name = tempfile.mkstemp(prefix=f".{dest.name}.", suffix=".tmp", dir=str(ldir))
-            os.close(fd)
-            tmp_path = Path(tmp_name)
-            download_bytes(url, tmp_path)
-            actual = sha256_file(tmp_path)
-            if actual != expected:
-                raise RuntimeError(f"SHA-256 mismatch (expected {expected[:12]}..., got {actual[:12]}...)")
+        for candidate_url in urls:
+            tmp_path: Path | None = None
             try:
-                os.chmod(tmp_path, 0o644)
-            except OSError:
-                pass
-            os.replace(tmp_path, dest)
-            return "dl", lcode, vkey, vmeta["quote"]
-        except Exception as exc:
-            last_err = str(exc)
-            if tmp_path is not None:
+                fd, tmp_name = tempfile.mkstemp(prefix=f".{dest.name}.", suffix=".tmp", dir=str(ldir))
+                os.close(fd)
+                tmp_path = Path(tmp_name)
+                download_bytes(candidate_url, tmp_path)
+                actual = sha256_file(tmp_path)
+                if actual != expected:
+                    raise RuntimeError(f"SHA-256 mismatch (expected {expected[:12]}..., got {actual[:12]}...)")
                 try:
-                    tmp_path.unlink(missing_ok=True)
+                    os.chmod(tmp_path, 0o644)
                 except OSError:
                     pass
-            if attempt < retries:
-                time.sleep(0.4 * attempt)
+                os.replace(tmp_path, dest)
+                return "dl", lcode, vkey, vmeta["quote"]
+            except Exception as exc:
+                last_err = str(exc)
+                if tmp_path is not None:
+                    try:
+                        tmp_path.unlink(missing_ok=True)
+                    except OSError:
+                        pass
+        if attempt < retries:
+            time.sleep(0.4 * attempt)
 
     return "err", lcode, vkey, last_err
 

@@ -11,7 +11,7 @@ description: >-
 
 # Warcraft Research Complete — Babylon Mode Controls
 
-Controls the zero-daemon native hooks (Antigravity `Stop`, Claude Code `Stop`, Codex `hooks.json` `Stop`, OpenCode v1/v2 plugin, and universal `warcraft-sound play`) that play authentic Warcraft III completion voice lines in **Babylon Mode** by default (a different random language on every turn, never repeating twice in a row).
+Controls the zero-daemon native hooks (Antigravity `Stop`, Claude Code `Stop`, Codex `hooks.json` `Stop`, Cursor `hooks.json` `stop`, OpenCode v1/v2 plugin, opt-in `zsh`/`fish` shell hooks, and universal `warcraft-sound play`) that play authentic Warcraft III completion voice lines in **Babylon Mode** by default (a different random language on every turn, never repeating twice in a row).
 
 ## How to Run the Config Helper
 
@@ -21,11 +21,23 @@ Prefer `warcraft-sound` if installed on `$PATH`; otherwise resolve `scripts/conf
 # Install / wire providers and download Babylon Mode clips (1-command setup)
 warcraft-sound install
 
-# Test Babylon Mode right now (ignores cooldown)
+# Test Babylon Mode right now (ignores cooldown & quietOnCalls)
 warcraft-sound test
 
-# Universal one-shot trigger (respects enabled & cooldown; for Pi, Cursor, scripts)
+# Universal one-shot trigger (respects enabled, snooze, quietOnCalls & cooldown)
 warcraft-sound play
+
+# Temporarily pause alerts during meetings (auto-resumes) or toggle mic-aware quietOnCalls
+warcraft-sound snooze 1h
+warcraft-sound snooze off
+warcraft-sound quiet-on-calls on
+
+# Opt-in zsh / fish shell hook for long builds (cargo / docker / pytest; no rc edits)
+warcraft-sound shell-hook zsh --min-seconds 30
+warcraft-sound shell-hook fish --min-seconds 30
+
+# Offline SHA-256 audio import from a local directory
+warcraft-sound import /path/to/wc3-audio
 
 # Enable full Babylon Mode (all 7 authentic completion languages: en, ru, zh-cn, de, fr, cs, pt-br)
 warcraft-sound babylon
